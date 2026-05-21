@@ -10,6 +10,7 @@ import type { Block } from '@/types';
 import { findBlockById } from '@/services/calendarNormalizer';
 import { handleDragDrop, type EventMutations, type FullDropData } from '@/utils/dragAndDrop';
 import { useAppContext } from '@/contexts/AppContext';
+import { useCalendarStore } from '@/stores/calendarStore';
 
 export interface UseDragAndDropOptions {
   blocks: Block[];
@@ -26,12 +27,9 @@ export interface UseDragAndDropResult {
 /**
  * Custom hook for managing drag and drop state and handlers
  */
-export function useDragAndDrop({
-  blocks,
-  mutations,
-  isMobile = false,
-}: UseDragAndDropOptions): UseDragAndDropResult {
+export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragAndDropOptions): UseDragAndDropResult {
   const { holdingBlockId, setHolding, setActiveBlock } = useAppContext();
+  const isCalendarLocked = useCalendarStore((s) => s.isCalendarLocked);
   // Use ref to access current holdingBlockId synchronously in handleDragStart
   const holdingBlockIdRef = useRef<string | null>(null);
 
@@ -65,6 +63,10 @@ export function useDragAndDrop({
    */
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
+      if (isCalendarLocked) {
+        return;
+      }
+
       const blockId = String(event.active.id);
       const block = findBlockById(blocks, blockId);
 
@@ -83,7 +85,7 @@ export function useDragAndDrop({
 
       setActiveBlock(block);
     },
-    [blocks, isMobile, setActiveBlock]
+    [blocks, isCalendarLocked, isMobile, setActiveBlock]
   );
 
   /**
@@ -94,6 +96,8 @@ export function useDragAndDrop({
       const blockId = String(event.active.id);
       setActiveBlock(null);
       setHolding(null);
+
+      if (isCalendarLocked) return;
 
       if (!event.over) return;
 
@@ -106,7 +110,7 @@ export function useDragAndDrop({
 
       await handleDragDrop(block, dropData, mutations);
     },
-    [blocks, mutations, setActiveBlock, setHolding]
+    [blocks, isCalendarLocked, mutations, setActiveBlock, setHolding]
   );
 
   return {
@@ -119,19 +123,13 @@ export function useDragAndDrop({
 /**
  * Simplified hook for desktop-only drag and drop
  */
-export function useDesktopDragAndDrop(
-  blocks: Block[],
-  mutations: EventMutations
-): UseDragAndDropResult {
+export function useDesktopDragAndDrop(blocks: Block[], mutations: EventMutations): UseDragAndDropResult {
   return useDragAndDrop({ blocks, mutations, isMobile: false });
 }
 
 /**
  * Simplified hook for mobile drag and drop
  */
-export function useMobileDragAndDrop(
-  blocks: Block[],
-  mutations: EventMutations
-): UseDragAndDropResult {
+export function useMobileDragAndDrop(blocks: Block[], mutations: EventMutations): UseDragAndDropResult {
   return useDragAndDrop({ blocks, mutations, isMobile: true });
 }

@@ -2,6 +2,7 @@ import { useDraggable } from '@dnd-kit/core';
 import type { Block } from '@/types';
 import { getInitial } from '@/types';
 import { useConfigStore } from '@/stores/configStore';
+import { useCalendarStore } from '@/stores/calendarStore';
 import { formatBlockTime, isBlockPast, isBlockCurrent } from '@/services/calendarNormalizer';
 import { useAppContext } from '@/contexts/AppContext';
 import { usePressAndHold } from '@/hooks/usePressAndHold';
@@ -29,7 +30,9 @@ export function EventCard({
 }: EventCardProps) {
   // Get callbacks from context
   const { onBlockClick, setHolding } = useAppContext();
+  const isCalendarLocked = useCalendarStore((s) => s.isCalendarLocked);
   const { getPersonById } = useConfigStore();
+  const canDrag = draggable && !isCalendarLocked;
   const person = getPersonById(block.calendarId);
   const isPast = isBlockPast(block);
   const isCurrent = isBlockCurrent(block);
@@ -39,13 +42,13 @@ export function EventCard({
   // Setup draggable
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: blockId,
-    disabled: !draggable || !person,
+    disabled: !canDrag || !person,
   });
 
   // Setup press-and-hold touch interaction
   const { elementRef: pressAndHoldElementRef, isHolding } = usePressAndHold({
     blockId,
-    enabled: draggable && !!person,
+    enabled: canDrag && !!person,
     onHoldStart: setHolding,
     onHoldEnd: () => setHolding(null),
     isDragging,
@@ -62,7 +65,7 @@ export function EventCard({
     opacity: isDragging ? 0.3 : 1,
     backgroundColor: person ? `color-mix(in srgb, ${person.color} 25%, var(--color-bg-secondary))` : 'transparent',
     borderLeft: person ? `4px solid ${person.color}` : 'none',
-    touchAction: draggable ? 'none' : 'auto',
+    touchAction: canDrag ? 'none' : 'auto',
     transform: isHolding && !isDragging ? 'scale(1.05)' : undefined,
     transition: isHolding && !isDragging ? 'transform 0.1s ease-out' : undefined,
   } as React.CSSProperties;
@@ -85,7 +88,7 @@ export function EventCard({
       data-event-card
       style={style}
       onClick={handleClick}
-      {...(draggable ? { ...listeners, ...attributes } : {})}
+      {...(canDrag ? { ...listeners, ...attributes } : {})}
       className={`
         group relative w-full text-left rounded-lg transition-all duration-200
         flex flex-col items-start justify-start select-none
@@ -93,7 +96,7 @@ export function EventCard({
         ${extraCompact || (compact && isAllDay) ? 'p-0.5 py-0.5' : compact ? 'p-1.5' : 'p-3'}
         ${isPast ? 'opacity-60' : ''}
         ${isCurrent ? 'ring-2 ring-white/30 shadow-lg' : ''}
-        ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}
+        ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''}
         ${!isDragging ? 'hover:scale-[1.02] hover:shadow-lg' : ''}
         focus:outline-none focus:ring-2 focus:ring-white/50
       `}

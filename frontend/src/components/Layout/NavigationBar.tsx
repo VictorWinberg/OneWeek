@@ -16,6 +16,7 @@ import TasksIcon from '@/assets/icons/tasks.svg?react';
 import PlusIcon from '@/assets/icons/plus.svg?react';
 import TodayIcon from '@/assets/icons/today.svg?react';
 import ViewModeIcon from '@/assets/icons/view-mode.svg?react';
+import { CalendarLockButton } from '@/components/WeekView/CalendarLockButton';
 
 interface NavigationBarProps {
   viewMode?: ViewMode;
@@ -32,7 +33,7 @@ export function NavigationBar({
   onCreateEventForDate,
   onGoToToday,
   mobileViewMode,
-  onMobileViewModeChange
+  onMobileViewModeChange,
 }: NavigationBarProps) {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
@@ -161,20 +162,27 @@ export function NavigationBar({
           {shortDate && weekNumber !== null && (
             <div className="flex items-center gap-2 flex-1">
               <div className="flex flex-col">
-                <span className={`text-sm font-medium leading-tight ${
-                  isCurrentWeekDisplayed ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-primary)]'
-                }`}>
+                <span
+                  className={`text-sm font-medium leading-tight ${
+                    isCurrentWeekDisplayed ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-primary)]'
+                  }`}
+                >
                   {shortDate}
                 </span>
-                <span className={`text-xs leading-tight ${
-                  isCurrentWeekDisplayed ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-secondary)]'
-                }`}>
-                  v.{weekNumber}{showYear ? ` · ${weekYear}` : ''}
+                <span
+                  className={`text-xs leading-tight ${
+                    isCurrentWeekDisplayed ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-secondary)]'
+                  }`}
+                >
+                  v.{weekNumber}
+                  {showYear ? ` · ${weekYear}` : ''}
                 </span>
               </div>
 
               {/* Action buttons */}
               <div className="flex items-center gap-1 ml-auto">
+                <CalendarLockButton size="sm" />
+
                 {/* Create event button */}
                 {onCreateEventForDate && (
                   <button
@@ -263,6 +271,7 @@ export function NavigationBar({
         </span>
       </h1>
       <div className="flex items-center gap-4">
+        {viewMode && <CalendarLockButton />}
         {viewMode && <ViewModeSelector currentViewMode={viewMode} onViewModeChange={onViewModeChange} />}
         <NavigationIcons />
         <LogoutButton />

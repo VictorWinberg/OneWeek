@@ -38,4 +38,3 @@ export function WeekViewDragOverlay({ compact = false, hideTime = false }: WeekV
     </DragOverlay>
   );
 }
-

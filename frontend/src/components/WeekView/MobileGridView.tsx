@@ -12,11 +12,7 @@ interface DroppableGridDayProps {
   isCurrentDay: boolean;
 }
 
-function DroppableGridDay({
-  date,
-  dayBlocks,
-  isCurrentDay,
-}: DroppableGridDayProps) {
+function DroppableGridDay({ date, dayBlocks, isCurrentDay }: DroppableGridDayProps) {
   const { onEmptyClick } = useAppContext();
   const { setNodeRef, isOver } = useDroppable({
     id: `grid-day-${date.toISOString()}`,
@@ -90,24 +86,13 @@ function DroppableGridDay({
               {dayBlocks
                 .filter((b) => b.allDay)
                 .map((block) => (
-                  <EventCard
-                    key={`${block.calendarId}-${block.id}`}
-                    block={block}
-                    compact={true}
-                    draggable={true}
-                  />
+                  <EventCard key={`${block.calendarId}-${block.id}`} block={block} compact={true} draggable={true} />
                 ))}
               {/* Timed events with indicator inserted at appropriate position */}
               {timedBlocks.map((block, index) => (
                 <div key={`${block.calendarId}-${block.id}`}>
-                  {isCurrentDay && currentTimeIndex === index && (
-                    <CurrentTimeIndicator date={date} variant="inline" />
-                  )}
-                  <EventCard
-                    block={block}
-                    compact={true}
-                    draggable={true}
-                  />
+                  {isCurrentDay && currentTimeIndex === index && <CurrentTimeIndicator date={date} variant="inline" />}
+                  <EventCard block={block} compact={true} draggable={true} />
                 </div>
               ))}
               {/* Current time indicator after all timed events if needed */}
@@ -138,12 +123,7 @@ export function MobileGridView({ weekDays, blocks }: MobileGridViewProps) {
           const isCurrentDay = isToday(date);
 
           return (
-            <DroppableGridDay
-              key={date.toISOString()}
-              date={date}
-              dayBlocks={dayBlocks}
-              isCurrentDay={isCurrentDay}
-            />
+            <DroppableGridDay key={date.toISOString()} date={date} dayBlocks={dayBlocks} isCurrentDay={isCurrentDay} />
           );
         })}
         {/* Empty cell for 8th position if needed */}

@@ -13,12 +13,7 @@ interface DroppableDaySectionProps {
   isCurrentDay: boolean;
 }
 
-function DroppableDaySection({
-  date,
-  title,
-  blocks,
-  isCurrentDay,
-}: DroppableDaySectionProps) {
+function DroppableDaySection({ date, title, blocks, isCurrentDay }: DroppableDaySectionProps) {
   const { onEmptyClick } = useAppContext();
   const { setNodeRef, isOver } = useDroppable({
     id: `day-section-${date.toISOString()}`,
@@ -79,20 +74,13 @@ function DroppableDaySection({
               {blocks
                 .filter((b) => b.allDay)
                 .map((block) => (
-                  <EventCard
-                    key={`${block.calendarId}-${block.id}`}
-                    block={block}
-                    draggable={true}
-                  />
+                  <EventCard key={`${block.calendarId}-${block.id}`} block={block} draggable={true} />
                 ))}
               {/* Timed events with indicator inserted at appropriate position */}
               {timedBlocks.map((block, index) => (
                 <div key={`${block.calendarId}-${block.id}`}>
                   {isCurrentDay && currentTimeIndex === index && <CurrentTimeIndicator date={date} variant="inline" />}
-                  <EventCard
-                    block={block}
-                    draggable={true}
-                  />
+                  <EventCard block={block} draggable={true} />
                 </div>
               ))}
               {/* Current time indicator after all timed events if needed */}

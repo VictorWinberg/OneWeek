@@ -20,11 +20,7 @@ interface MobileViewProps {
   onPrevWeek?: () => void;
 }
 
-export function MobileView({
-  viewMode: urlViewMode,
-  onNextWeek,
-  onPrevWeek,
-}: MobileViewProps) {
+export function MobileView({ viewMode: urlViewMode, onNextWeek, onPrevWeek }: MobileViewProps) {
   const { selectedDate } = useCalendarStore();
   const { config } = useConfigStore();
   const { activeBlock } = useAppContext();
@@ -61,25 +57,21 @@ export function MobileView({
 
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <SwipeableWeekContainer
-        selectedDate={selectedDate}
-        onPrevWeek={onPrevWeek}
-        onNextWeek={onNextWeek}
-      >
+      <SwipeableWeekContainer selectedDate={selectedDate} onPrevWeek={onPrevWeek} onNextWeek={onNextWeek}>
         {({ weekDays, blocks, isLoading }) => {
-            if (isLoading && blocks.length === 0) {
-              return (
-                <div className="flex-1 flex items-center justify-center p-8">
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="w-8 h-8 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin" />
-                    <p className="text-[var(--color-text-secondary)]">Laddar events...</p>
-                  </div>
+          if (isLoading && blocks.length === 0) {
+            return (
+              <div className="flex-1 flex items-center justify-center p-8">
+                <div className="flex flex-col items-center gap-3">
+                  <div className="w-8 h-8 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin" />
+                  <p className="text-[var(--color-text-secondary)]">Laddar events...</p>
                 </div>
-              );
-            }
+              </div>
+            );
+          }
 
           return (
-              <div className="flex flex-col h-full overflow-hidden">
+            <div className="flex flex-col h-full overflow-hidden">
               {/* Content */}
               <div className="flex-1 overflow-hidden">
                 {mobileViewMode === 'list' ? (
@@ -92,40 +84,39 @@ export function MobileView({
                   <MobileUserView weekDays={weekDays} blocks={blocks} calendars={calendars} />
                 )}
               </div>
-
-              </div>
-            );
-          }}
-          </SwipeableWeekContainer>
-        <DragOverlay>
-          {activeBlock ? (
-            <div
-              className="opacity-90"
-              style={
-                mobileViewMode === 'hour' && !activeBlock.allDay
-                  ? {
-                      // Calculate height based on event duration to match the original size
-                      height: `${Math.max(
-                        ((activeBlock.endTime.getTime() - activeBlock.startTime.getTime()) / (1000 * 60 * 60)) * 50,
-                        25
-                      )}px`,
-                      width: '100%',
-                      minWidth: '42px',
-                    }
-                  : undefined
-              }
-            >
-              <EventCard
-                block={activeBlock}
-                compact={true}
-                fillHeight={mobileViewMode === 'hour' ? true : false}
-                hideTime={mobileViewMode === 'hour'}
-                extraCompact={mobileViewMode === 'hour'}
-                isAllDay={activeBlock.allDay}
-              />
             </div>
-          ) : null}
-        </DragOverlay>
+          );
+        }}
+      </SwipeableWeekContainer>
+      <DragOverlay>
+        {activeBlock ? (
+          <div
+            className="opacity-90"
+            style={
+              mobileViewMode === 'hour' && !activeBlock.allDay
+                ? {
+                    // Calculate height based on event duration to match the original size
+                    height: `${Math.max(
+                      ((activeBlock.endTime.getTime() - activeBlock.startTime.getTime()) / (1000 * 60 * 60)) * 50,
+                      25
+                    )}px`,
+                    width: '100%',
+                    minWidth: '42px',
+                  }
+                : undefined
+            }
+          >
+            <EventCard
+              block={activeBlock}
+              compact={true}
+              fillHeight={mobileViewMode === 'hour' ? true : false}
+              hideTime={mobileViewMode === 'hour'}
+              extraCompact={mobileViewMode === 'hour'}
+              isAllDay={activeBlock.allDay}
+            />
+          </div>
+        ) : null}
+      </DragOverlay>
     </DndContext>
   );
 }

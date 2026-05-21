@@ -21,7 +21,10 @@ export interface DesktopViewRenderProps {
 /**
  * View-specific configuration for content container and drag overlay
  */
-const VIEW_CONFIG: Record<ViewMode, { contentClassName: string; dragOverlayProps: { compact?: boolean; hideTime?: boolean } }> = {
+const VIEW_CONFIG: Record<
+  ViewMode,
+  { contentClassName: string; dragOverlayProps: { compact?: boolean; hideTime?: boolean } }
+> = {
   grid: {
     contentClassName: 'flex-1 overflow-auto p-4',
     dragOverlayProps: { compact: true },
@@ -68,13 +71,7 @@ interface DesktopViewProps {
  *
  * Individual views only need to provide their unique content via the render prop.
  */
-export function DesktopView({
-  viewMode,
-  onNextWeek,
-  onPrevWeek,
-  onGoToToday,
-  children,
-}: DesktopViewProps) {
+export function DesktopView({ viewMode, onNextWeek, onPrevWeek, onGoToToday, children }: DesktopViewProps) {
   const config = VIEW_CONFIG[viewMode];
   const { activeBlock } = useAppContext();
 
@@ -119,10 +116,7 @@ export function DesktopView({
         </div>
       </div>
 
-      <WeekViewDragOverlay
-        compact={config.dragOverlayProps.compact}
-        hideTime={config.dragOverlayProps.hideTime}
-      />
+      <WeekViewDragOverlay compact={config.dragOverlayProps.compact} hideTime={config.dragOverlayProps.hideTime} />
     </DndContext>
   );
 }

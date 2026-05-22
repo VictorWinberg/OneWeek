@@ -40,11 +40,10 @@ export function EventCard({
 
   const blockId = `${block.calendarId}-${block.id}`;
 
-  // Setup draggable
+  // Setup draggable — disabled while effectively locked; press-unlock re-enables via isEffectivelyLocked
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: blockId,
-    // Keep registered while locked so pointerdown is tracked; drag start is gated in useDragAndDrop
-    disabled: !isDraggable,
+    disabled: !canDrag,
   });
 
   // Setup press-and-hold touch interaction (persistently unlocked mobile only)
@@ -91,7 +90,7 @@ export function EventCard({
       data-block-id={blockId}
       style={style}
       onClick={handleClick}
-      {...(isDraggable ? { ...listeners, ...attributes } : {})}
+      {...(canDrag ? { ...listeners, ...attributes } : {})}
       className={`
         group relative w-full text-left rounded-lg transition-all duration-200
         flex flex-col items-start justify-start select-none

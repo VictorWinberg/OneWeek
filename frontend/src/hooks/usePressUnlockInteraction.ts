@@ -2,7 +2,7 @@ import { useEffect, useRef, useCallback } from 'react';
 import { useCalendarStore } from '@/stores/calendarStore';
 import { useAppContext } from '@/contexts/AppContext';
 
-const HOLD_DURATION_MS = 300;
+const HOLD_DURATION_MS = 1000;
 const MOVEMENT_THRESHOLD_PX = 8;
 
 const IGNORE_SELECTOR =
@@ -28,7 +28,7 @@ function shouldIgnoreTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * While the calendar is locked, holding pointer/touch still for 300ms unlocks it
+ * While the calendar is locked, holding pointer/touch still for 1s unlocks it
  * for the current gesture. If the pointer is over an event, that event enters
  * hold/drag state. Releasing pointer locks the calendar again.
  *

@@ -33,6 +33,8 @@ export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragA
   const setPressUnlockActive = useCalendarStore((s) => s.setPressUnlockActive);
   // Use ref to access current holdingBlockId synchronously in handleDragStart
   const holdingBlockIdRef = useRef<string | null>(null);
+  /** Set in handleDragStart only when drag was allowed (not effectively locked) */
+  const dragAllowedRef = useRef(false);
 
   // Keep ref in sync with state
   useEffect(() => {
@@ -64,6 +66,8 @@ export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragA
    */
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
+      dragAllowedRef.current = false;
+
       if (getIsEffectivelyLocked()) {
         return;
       }
@@ -84,6 +88,7 @@ export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragA
         }
       }
 
+      dragAllowedRef.current = true;
       setActiveBlock(block);
     },
     [blocks, isMobile, setActiveBlock]
@@ -97,7 +102,10 @@ export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragA
       const blockId = String(event.active.id);
       const { isCalendarLocked, isPressUnlockActive, pressUnlockDropPending } =
         useCalendarStore.getState();
-      const allowDrop = !isCalendarLocked || isPressUnlockActive || pressUnlockDropPending;
+      const allowDrop =
+        dragAllowedRef.current &&
+        (!isCalendarLocked || isPressUnlockActive || pressUnlockDropPending);
+      dragAllowedRef.current = false;
 
       setActiveBlock(null);
       setHolding(null);

@@ -163,7 +163,7 @@ export function useHourViewDragCreate({
 
       if (!drag.awaitingUnlock) {
         finishDrag(drag, e.clientY);
-      } else {
+      } else if (!getIsEffectivelyLocked()) {
         onTapSlotRef.current?.(drag.date, drag.startMinutes);
       }
 

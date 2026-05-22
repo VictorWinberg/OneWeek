@@ -32,8 +32,9 @@ export function EventCard({
   const { onBlockClick, setHolding } = useAppContext();
   const { isEffectivelyLocked } = useEffectiveCalendarLock();
   const { getPersonById } = useConfigStore();
-  const canDrag = draggable && !isEffectivelyLocked;
   const person = getPersonById(block.calendarId);
+  const isDraggable = draggable && !!person;
+  const canDrag = isDraggable && !isEffectivelyLocked;
   const isPast = isBlockPast(block);
   const isCurrent = isBlockCurrent(block);
 
@@ -42,13 +43,14 @@ export function EventCard({
   // Setup draggable
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: blockId,
-    disabled: !canDrag || !person,
+    // Keep registered while locked so pointerdown is tracked; drag start is gated in useDragAndDrop
+    disabled: !isDraggable,
   });
 
-  // Setup press-and-hold touch interaction
+  // Setup press-and-hold touch interaction (persistently unlocked mobile only)
   const { elementRef: pressAndHoldElementRef, isHolding } = usePressAndHold({
     blockId,
-    enabled: canDrag && !!person,
+    enabled: canDrag,
     onHoldStart: setHolding,
     onHoldEnd: () => setHolding(null),
     isDragging,
@@ -65,7 +67,7 @@ export function EventCard({
     opacity: isDragging ? 0.3 : 1,
     backgroundColor: person ? `color-mix(in srgb, ${person.color} 25%, var(--color-bg-secondary))` : 'transparent',
     borderLeft: person ? `4px solid ${person.color}` : 'none',
-    touchAction: canDrag ? 'none' : 'pan-y',
+    touchAction: isDraggable ? 'none' : 'pan-y',
     transform: isHolding && !isDragging ? 'scale(1.05)' : undefined,
     transition: isHolding && !isDragging ? 'transform 0.1s ease-out' : undefined,
   } as React.CSSProperties;
@@ -89,7 +91,7 @@ export function EventCard({
       data-block-id={blockId}
       style={style}
       onClick={handleClick}
-      {...(canDrag ? { ...listeners, ...attributes } : {})}
+      {...(isDraggable ? { ...listeners, ...attributes } : {})}
       className={`
         group relative w-full text-left rounded-lg transition-all duration-200
         flex flex-col items-start justify-start select-none

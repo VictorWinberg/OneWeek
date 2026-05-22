@@ -95,13 +95,14 @@ export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragA
   const handleDragEnd = useCallback(
     async (event: DragEndEvent) => {
       const blockId = String(event.active.id);
-      const allowDrop =
-        !useCalendarStore.getState().isCalendarLocked ||
-        useCalendarStore.getState().isPressUnlockActive;
+      const { isCalendarLocked, isPressUnlockActive, pressUnlockDropPending } =
+        useCalendarStore.getState();
+      const allowDrop = !isCalendarLocked || isPressUnlockActive || pressUnlockDropPending;
 
       setActiveBlock(null);
       setHolding(null);
       setPressUnlockActive(false);
+      useCalendarStore.setState({ pressUnlockDropPending: false });
 
       if (!allowDrop) return;
 

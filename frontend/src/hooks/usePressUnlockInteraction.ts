@@ -35,7 +35,7 @@ function shouldIgnoreTarget(target: EventTarget | null): boolean {
  * Returns a ref callback — attach it to the week/content container element.
  */
 export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractionOptions = {}) {
-  const { setHolding, setActiveBlock } = useAppContext();
+  const { setHolding, setActiveBlock, activeBlock } = useAppContext();
   const setPressUnlockActive = useCalendarStore((s) => s.setPressUnlockActive);
   const onUnlockRef = useRef(onUnlock);
 
@@ -54,13 +54,15 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
   const setPressUnlockActiveRef = useRef(setPressUnlockActive);
   const setHoldingRef = useRef(setHolding);
   const setActiveBlockRef = useRef(setActiveBlock);
+  const activeBlockRef = useRef(activeBlock);
   const cleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     setPressUnlockActiveRef.current = setPressUnlockActive;
     setHoldingRef.current = setHolding;
     setActiveBlockRef.current = setActiveBlock;
-  }, [setPressUnlockActive, setHolding, setActiveBlock]);
+    activeBlockRef.current = activeBlock;
+  }, [setPressUnlockActive, setHolding, setActiveBlock, activeBlock]);
 
   const endSession = useCallback(() => {
     const session = sessionRef.current;
@@ -69,6 +71,7 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
     }
     sessionRef.current = null;
     setPressUnlockActiveRef.current(false);
+    useCalendarStore.setState({ pressUnlockDropPending: false });
     setHoldingRef.current(null);
     setActiveBlockRef.current(null);
   }, []);
@@ -143,12 +146,15 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
       const handlePointerUp = (e: PointerEvent) => {
         const session = sessionRef.current;
         if (!session || e.pointerId !== session.pointerId) return;
+        // Let drag-end clean up if a drag is in progress (pointerup fires before dnd-kit ends the drag)
+        if (activeBlockRef.current) return;
         endSession();
       };
 
       const handlePointerCancel = (e: PointerEvent) => {
         const session = sessionRef.current;
         if (!session || e.pointerId !== session.pointerId) return;
+        if (activeBlockRef.current) return;
         endSession();
       };
 

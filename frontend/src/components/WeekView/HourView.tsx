@@ -7,7 +7,7 @@ import { EventCard } from '@/components/WeekView/EventCard';
 import { useAppContext } from '@/contexts/AppContext';
 import { CurrentTimeIndicator } from '@/components/WeekView/CurrentTimeIndicator';
 import { useHourViewDragCreate } from '@/hooks/useHourViewDragCreate';
-import { useCalendarStore } from '@/stores/calendarStore';
+import { useEffectiveCalendarLock } from '@/hooks/useEffectiveCalendarLock';
 import type { DesktopViewRenderProps } from '@/components/WeekView/DesktopView';
 import type { Block } from '@/types';
 
@@ -61,7 +61,7 @@ export type HourViewProps = DesktopViewRenderProps;
 
 export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
   const { onCreateEventForDate } = useAppContext();
-  const isCalendarLocked = useCalendarStore((s) => s.isCalendarLocked);
+  const { isEffectivelyLocked } = useEffectiveCalendarLock();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const hasScrolledRef = useRef(false);
 
@@ -72,7 +72,7 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
 
   const { handlePointerDownCapture, getSelectionPreviewStyle } = useHourViewDragCreate({
     pixelsPerHour: PIXELS_PER_HOUR,
-    isEnabled: !isCalendarLocked,
+    isEnabled: !isEffectivelyLocked,
     onCreateEventForDate,
     isDragBlocked: !!activeBlock,
     onTapSlot: (date, startMinutes) => {
@@ -191,7 +191,7 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
                 className={`flex-1 border-r border-[var(--color-bg-tertiary)] last:border-r-0 min-w-[80px] relative ${
                   today ? 'bg-[var(--color-accent)]/5' : ''
                 }`}
-                onPointerDownCapture={!isCalendarLocked ? handlePointerDownCapture(date) : undefined}
+                onPointerDownCapture={!isEffectivelyLocked ? handlePointerDownCapture(date) : undefined}
               >
                 {/* Hour grid lines */}
                 {hours.map((hour) => (
@@ -222,7 +222,7 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
                         <div
                           className="h-[15px] cursor-pointer hover:bg-[var(--color-bg-tertiary)]/10 transition-colors pointer-events-auto"
                           onClick={
-                            isCalendarLocked ? () => openTimeSlot(date, hour, minute) : undefined
+                            isEffectivelyLocked ? () => openTimeSlot(date, hour, minute) : undefined
                           }
                         />
                       </DroppableTimeSlot>

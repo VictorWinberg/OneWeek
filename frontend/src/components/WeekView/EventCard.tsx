@@ -2,7 +2,7 @@ import { useDraggable } from '@dnd-kit/core';
 import type { Block } from '@/types';
 import { getInitial } from '@/types';
 import { useConfigStore } from '@/stores/configStore';
-import { useCalendarStore } from '@/stores/calendarStore';
+import { useEffectiveCalendarLock } from '@/hooks/useEffectiveCalendarLock';
 import { formatBlockTime, isBlockPast, isBlockCurrent } from '@/services/calendarNormalizer';
 import { useAppContext } from '@/contexts/AppContext';
 import { usePressAndHold } from '@/hooks/usePressAndHold';
@@ -30,9 +30,9 @@ export function EventCard({
 }: EventCardProps) {
   // Get callbacks from context
   const { onBlockClick, setHolding } = useAppContext();
-  const isCalendarLocked = useCalendarStore((s) => s.isCalendarLocked);
+  const { isEffectivelyLocked } = useEffectiveCalendarLock();
   const { getPersonById } = useConfigStore();
-  const canDrag = draggable && !isCalendarLocked;
+  const canDrag = draggable && !isEffectivelyLocked;
   const person = getPersonById(block.calendarId);
   const isPast = isBlockPast(block);
   const isCurrent = isBlockCurrent(block);
@@ -86,6 +86,7 @@ export function EventCard({
     <button
       ref={combinedRef}
       data-event-card
+      data-block-id={blockId}
       style={style}
       onClick={handleClick}
       {...(canDrag ? { ...listeners, ...attributes } : {})}

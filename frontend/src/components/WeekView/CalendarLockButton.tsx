@@ -9,12 +9,13 @@ interface CalendarLockButtonProps {
 }
 
 export function CalendarLockButton({ size = 'md', className = '' }: CalendarLockButtonProps) {
-  const { isCalendarLocked, toggleCalendarLocked } = useCalendarStore();
+  const { isCalendarLocked, toggleCalendarLocked, setPressUnlockActive } = useCalendarStore();
   const { setActiveBlock, setHolding } = useAppContext();
 
   const handleToggle = () => {
     const willLock = !isCalendarLocked;
     toggleCalendarLocked();
+    setPressUnlockActive(false);
     if (willLock) {
       setActiveBlock(null);
       setHolding(null);

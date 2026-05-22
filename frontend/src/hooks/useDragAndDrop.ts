@@ -11,6 +11,7 @@ import { findBlockById } from '@/services/calendarNormalizer';
 import { handleDragDrop, type EventMutations, type FullDropData } from '@/utils/dragAndDrop';
 import { useAppContext } from '@/contexts/AppContext';
 import { useCalendarStore } from '@/stores/calendarStore';
+import { getIsEffectivelyLocked } from '@/hooks/useEffectiveCalendarLock';
 
 export interface UseDragAndDropOptions {
   blocks: Block[];
@@ -29,7 +30,7 @@ export interface UseDragAndDropResult {
  */
 export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragAndDropOptions): UseDragAndDropResult {
   const { holdingBlockId, setHolding, setActiveBlock } = useAppContext();
-  const isCalendarLocked = useCalendarStore((s) => s.isCalendarLocked);
+  const setPressUnlockActive = useCalendarStore((s) => s.setPressUnlockActive);
   // Use ref to access current holdingBlockId synchronously in handleDragStart
   const holdingBlockIdRef = useRef<string | null>(null);
 
@@ -63,7 +64,7 @@ export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragA
    */
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
-      if (isCalendarLocked) {
+      if (getIsEffectivelyLocked()) {
         return;
       }
 
@@ -85,7 +86,7 @@ export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragA
 
       setActiveBlock(block);
     },
-    [blocks, isCalendarLocked, isMobile, setActiveBlock]
+    [blocks, isMobile, setActiveBlock]
   );
 
   /**
@@ -94,10 +95,15 @@ export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragA
   const handleDragEnd = useCallback(
     async (event: DragEndEvent) => {
       const blockId = String(event.active.id);
+      const allowDrop =
+        !useCalendarStore.getState().isCalendarLocked ||
+        useCalendarStore.getState().isPressUnlockActive;
+
       setActiveBlock(null);
       setHolding(null);
+      setPressUnlockActive(false);
 
-      if (isCalendarLocked) return;
+      if (!allowDrop) return;
 
       if (!event.over) return;
 
@@ -110,7 +116,7 @@ export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragA
 
       await handleDragDrop(block, dropData, mutations);
     },
-    [blocks, isCalendarLocked, mutations, setActiveBlock, setHolding]
+    [blocks, mutations, setActiveBlock, setHolding, setPressUnlockActive]
   );
 
   return {

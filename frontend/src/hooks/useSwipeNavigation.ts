@@ -1,6 +1,7 @@
 import { useRef, useCallback, useState, useEffect } from 'react';
 import { useAppContext } from '@/contexts/AppContext';
 import { useCalendarStore } from '@/stores/calendarStore';
+import { getIsEffectivelyLocked } from '@/hooks/useEffectiveCalendarLock';
 
 interface UseSwipeNavigationOptions {
   onPrevWeek?: () => void;
@@ -53,26 +54,25 @@ export function useSwipeNavigation({
   containerWidth: _containerWidth = 0,
 }: UseSwipeNavigationOptions) {
   const { activeBlock } = useAppContext();
-  const isCalendarLocked = useCalendarStore((s) => s.isCalendarLocked);
+  const isPressUnlockActive = useCalendarStore((s) => s.isPressUnlockActive);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const swipeStateRef = useRef<SwipeState | null>(null);
   const [swipeState, setSwipeState] = useState<SwipeNavigationState>({ offsetX: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
 
-  const callbacksRef = useRef({ onPrevWeek, onNextWeek, activeBlock, isDisabled, isCalendarLocked });
+  const callbacksRef = useRef({ onPrevWeek, onNextWeek, activeBlock, isDisabled, isPressUnlockActive });
   useEffect(() => {
-    callbacksRef.current = { onPrevWeek, onNextWeek, activeBlock, isDisabled, isCalendarLocked };
-  }, [onPrevWeek, onNextWeek, activeBlock, isDisabled, isCalendarLocked]);
+    callbacksRef.current = { onPrevWeek, onNextWeek, activeBlock, isDisabled, isPressUnlockActive };
+  }, [onPrevWeek, onNextWeek, activeBlock, isDisabled, isPressUnlockActive]);
 
   const handleTouchStart = useCallback((e: TouchEvent) => {
-    const { isDisabled, onPrevWeek, onNextWeek, activeBlock, isCalendarLocked } = callbacksRef.current;
+    const { isDisabled, onPrevWeek, onNextWeek, activeBlock, isPressUnlockActive } = callbacksRef.current;
 
     if (isDisabled || (!onPrevWeek && !onNextWeek)) return;
-    if (activeBlock) return;
-    const target = e.target as HTMLElement;
-    // When locked, drag is disabled — let horizontal swipes pass through event cards
-    if (!isCalendarLocked) {
+    if (activeBlock || isPressUnlockActive) return;
+    if (!getIsEffectivelyLocked()) {
+      const target = e.target as HTMLElement;
       if (
         target.closest('button') ||
         target.closest('a') ||
@@ -97,6 +97,13 @@ export function useSwipeNavigation({
   const handleTouchMove = useCallback(
     (e: TouchEvent) => {
       if (!swipeStateRef.current) return;
+
+      if (useCalendarStore.getState().isPressUnlockActive || callbacksRef.current.activeBlock) {
+        swipeStateRef.current = null;
+        setSwipeState({ offsetX: 0 });
+        setIsDragging(false);
+        return;
+      }
 
       const touch = e.touches[0];
       const deltaX = touch.clientX - swipeStateRef.current.startX;

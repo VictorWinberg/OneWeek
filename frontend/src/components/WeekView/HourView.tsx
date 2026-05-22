@@ -6,8 +6,14 @@ import { calculateNextHourTimeSlot } from '@/utils/timeUtils';
 import { EventCard } from '@/components/WeekView/EventCard';
 import { useAppContext } from '@/contexts/AppContext';
 import { CurrentTimeIndicator } from '@/components/WeekView/CurrentTimeIndicator';
+import { useHourViewDragCreate } from '@/hooks/useHourViewDragCreate';
+import { useCalendarStore } from '@/stores/calendarStore';
 import type { DesktopViewRenderProps } from '@/components/WeekView/DesktopView';
 import type { Block } from '@/types';
+
+const PIXELS_PER_HOUR = 60;
+const DRAG_CREATE_PREVIEW_CLASS =
+  'absolute left-0 right-0 border-2 border-[var(--color-accent)] bg-[var(--color-bg-secondary)] rounded pointer-events-none z-20 before:absolute before:inset-0 before:bg-[var(--color-accent)]/10 before:rounded';
 
 interface DroppableTimeSlotProps {
   id: string;
@@ -55,28 +61,38 @@ export type HourViewProps = DesktopViewRenderProps;
 
 export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
   const { onCreateEventForDate } = useAppContext();
+  const isCalendarLocked = useCalendarStore((s) => s.isCalendarLocked);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const hasScrolledRef = useRef(false);
+
+  const openTimeSlot = (date: Date, hour: number, minute: number) => {
+    const { startTime, endTime } = calculateNextHourTimeSlot(hour, minute);
+    onCreateEventForDate?.(date, undefined, startTime, endTime);
+  };
+
+  const { handlePointerDownCapture, getSelectionPreviewStyle } = useHourViewDragCreate({
+    pixelsPerHour: PIXELS_PER_HOUR,
+    isEnabled: !isCalendarLocked,
+    onCreateEventForDate,
+    isDragBlocked: !!activeBlock,
+    onTapSlot: (date, startMinutes) => {
+      const hour = Math.floor(startMinutes / 60);
+      const minute = startMinutes % 60;
+      openTimeSlot(date, hour, minute);
+    },
+  });
 
   // Auto-scroll to hour 8 (8am) on mount
   useEffect(() => {
     if (scrollContainerRef.current && !hasScrolledRef.current) {
-      const targetScrollPosition = 8 * 60;
+      const targetScrollPosition = 8 * PIXELS_PER_HOUR;
       scrollContainerRef.current.scrollTop = targetScrollPosition;
       hasScrolledRef.current = true;
     }
   }, []);
 
-  // Handle click on empty time slot to create event
-  const handleEmptySpaceClick = (date: Date, hour: number, minute: number) => {
-    const { startTime, endTime } = calculateNextHourTimeSlot(hour, minute);
-    if (onCreateEventForDate) {
-      onCreateEventForDate(date, undefined, startTime, endTime);
-    }
-  };
-
   // Use extracted utility for block positioning (60px per hour, 30px min height)
-  const getBlockPositionForView = (block: Block) => calculateBlockPosition(block, 60, 30);
+  const getBlockPositionForView = (block: Block) => calculateBlockPosition(block, PIXELS_PER_HOUR, 30);
 
   return (
     <>
@@ -167,12 +183,15 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
             const today = isToday(date);
             const dayBlocks = getBlocksForDay(blocks, date).filter((block) => !block.allDay);
 
+            const selectionPreviewStyle = getSelectionPreviewStyle(date);
+
             return (
               <div
                 key={date.toISOString()}
                 className={`flex-1 border-r border-[var(--color-bg-tertiary)] last:border-r-0 min-w-[80px] relative ${
                   today ? 'bg-[var(--color-accent)]/5' : ''
                 }`}
+                onPointerDownCapture={!isCalendarLocked ? handlePointerDownCapture(date) : undefined}
               >
                 {/* Hour grid lines */}
                 {hours.map((hour) => (
@@ -180,7 +199,11 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
                 ))}
 
                 {/* Current time indicator */}
-                <CurrentTimeIndicator date={date} variant="line" pixelsPerHour={60} />
+                <CurrentTimeIndicator date={date} variant="line" pixelsPerHour={PIXELS_PER_HOUR} />
+
+                {selectionPreviewStyle && (
+                  <div className={DRAG_CREATE_PREVIEW_CLASS} style={selectionPreviewStyle} />
+                )}
 
                 {/* 15-minute droppable time slots overlay */}
                 <div className="absolute top-0 left-0 right-0 bottom-0 pointer-events-none">
@@ -198,7 +221,9 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
                       >
                         <div
                           className="h-[15px] cursor-pointer hover:bg-[var(--color-bg-tertiary)]/10 transition-colors pointer-events-auto"
-                          onClick={() => handleEmptySpaceClick(date, hour, minute)}
+                          onClick={
+                            isCalendarLocked ? () => openTimeSlot(date, hour, minute) : undefined
+                          }
                         />
                       </DroppableTimeSlot>
                     ))

@@ -1,6 +1,7 @@
 import { useRef, useEffect, useLayoutEffect, useState, useCallback, startTransition, type ReactNode } from 'react';
 import { addWeeks, subWeeks } from 'date-fns';
 import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
+import { usePressUnlockInteraction } from '@/hooks/usePressUnlockInteraction';
 import { useWeekEvents } from '@/hooks/useCalendarQueries';
 import { getWeekDays } from '@/utils/dateUtils';
 import type { Block } from '@/types';
@@ -86,12 +87,15 @@ export function SwipeableWeekContainer({
     containerWidth,
   });
 
+  const pressUnlockRef = usePressUnlockInteraction({ onUnlock: resetSwipeState });
+
   const combinedRef = useCallback(
     (element: HTMLDivElement | null) => {
       containerRef.current = element;
       swipeContainerRef(element);
+      pressUnlockRef(element);
     },
-    [swipeContainerRef]
+    [swipeContainerRef, pressUnlockRef]
   );
 
   const [prevSelectedDate, setPrevSelectedDate] = useState(selectedDate);

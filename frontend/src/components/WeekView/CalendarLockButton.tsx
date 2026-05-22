@@ -1,4 +1,5 @@
 import { useCalendarStore } from '@/stores/calendarStore';
+import { useEffectiveCalendarLock } from '@/hooks/useEffectiveCalendarLock';
 import { useAppContext } from '@/contexts/AppContext';
 import LockIcon from '@/assets/icons/lock.svg?react';
 import UnlockIcon from '@/assets/icons/unlock.svg?react';
@@ -9,12 +10,14 @@ interface CalendarLockButtonProps {
 }
 
 export function CalendarLockButton({ size = 'md', className = '' }: CalendarLockButtonProps) {
-  const { isCalendarLocked, toggleCalendarLocked } = useCalendarStore();
+  const { isCalendarLocked, toggleCalendarLocked, setPressUnlockActive } = useCalendarStore();
+  const { isEffectivelyLocked } = useEffectiveCalendarLock();
   const { setActiveBlock, setHolding } = useAppContext();
 
   const handleToggle = () => {
     const willLock = !isCalendarLocked;
     toggleCalendarLocked();
+    setPressUnlockActive(false);
     if (willLock) {
       setActiveBlock(null);
       setHolding(null);
@@ -28,17 +31,21 @@ export function CalendarLockButton({ size = 'md', className = '' }: CalendarLock
       type="button"
       onClick={handleToggle}
       className={`${paddingClass} rounded-lg transition-colors ${
-        isCalendarLocked
+        isEffectivelyLocked
           ? 'bg-[var(--color-accent)]/20 hover:bg-[var(--color-accent)]/30 text-[var(--color-accent)]'
           : 'hover:bg-[var(--color-bg-tertiary)] text-[var(--color-text-primary)]'
       } ${className}`}
       aria-label={
-        isCalendarLocked ? 'Lås upp kalender (aktivera drag and drop)' : 'Lås kalender (inaktivera drag and drop)'
+        isEffectivelyLocked
+          ? 'Lås upp kalender (aktivera drag and drop)'
+          : 'Lås kalender (inaktivera drag and drop)'
       }
-      aria-pressed={isCalendarLocked}
-      title={isCalendarLocked ? 'Låst – dra och släpp avstängt' : 'Upplåst – dra och släpp aktiverat'}
+      aria-pressed={isEffectivelyLocked}
+      title={
+        isEffectivelyLocked ? 'Låst – dra och släpp avstängt' : 'Upplåst – dra och släpp aktiverat'
+      }
     >
-      {isCalendarLocked ? (
+      {isEffectivelyLocked ? (
         <LockIcon className={iconClass} aria-hidden="true" />
       ) : (
         <UnlockIcon className={iconClass} aria-hidden="true" />

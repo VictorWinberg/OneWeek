@@ -1,4 +1,5 @@
 import { DndContext } from '@dnd-kit/core';
+import { usePressUnlockInteraction } from '@/hooks/usePressUnlockInteraction';
 import { useWeekViewData } from '@/hooks/useWeekViewData';
 import { useDesktopDragAndDrop } from '@/hooks/useDragAndDrop';
 import { WeekViewHeader } from '@/components/WeekView/WeekViewHeader';
@@ -74,6 +75,7 @@ interface DesktopViewProps {
 export function DesktopView({ viewMode, onNextWeek, onPrevWeek, onGoToToday, children }: DesktopViewProps) {
   const config = VIEW_CONFIG[viewMode];
   const { activeBlock } = useAppContext();
+  const pressUnlockRef = usePressUnlockInteraction();
 
   // Shared data fetching
   const { blocks, weekDays, selectedDate, isLoading, error, isConfigured, updateEventTime, moveEvent } =
@@ -102,7 +104,7 @@ export function DesktopView({ viewMode, onNextWeek, onPrevWeek, onGoToToday, chi
 
         {error && <ErrorState error={error} />}
 
-        <div className={config.contentClassName}>
+        <div ref={pressUnlockRef} className={config.contentClassName}>
           {isLoading && blocks.length === 0 ? (
             <LoadingState />
           ) : (

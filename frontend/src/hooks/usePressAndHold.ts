@@ -29,8 +29,8 @@ export function usePressAndHold({
   onHoldStart,
   onHoldEnd,
   isDragging,
-  holdDuration = 120,
-  movementThreshold = 5,
+  holdDuration = 1000,
+  movementThreshold = 8,
 }: UsePressAndHoldOptions): UsePressAndHoldResult {
   // React state for rendering (synced with state machine)
   const [touchState, setTouchState] = useState<TouchState>('idle');
@@ -118,8 +118,10 @@ export function usePressAndHold({
       shouldHandleTouchMoveRef.current = true;
 
       touchStateMachineRef.current?.transition('touching');
-      // Immediately transition to holding instead of waiting
-      touchStateMachineRef.current?.transition('holding');
+      touchStateMachineRef.current?.scheduleTransition('holding', holdDuration, 'hold-timer', () => {
+        const stateRef = getTouchStateRef();
+        return stateRef.current === 'touching' && touchStartRef.current !== null;
+      });
     };
 
     const handleTouchMove = (e: TouchEvent) => {

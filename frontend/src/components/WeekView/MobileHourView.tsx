@@ -7,7 +7,7 @@ import { EventCard } from '@/components/WeekView/EventCard';
 import { useAppContext } from '@/contexts/AppContext';
 import { CurrentTimeIndicator } from '@/components/WeekView/CurrentTimeIndicator';
 import { useHourViewDragCreate } from '@/hooks/useHourViewDragCreate';
-import { useCalendarStore } from '@/stores/calendarStore';
+import { useEffectiveCalendarLock } from '@/hooks/useEffectiveCalendarLock';
 import type { Block } from '@/types';
 
 const PIXELS_PER_HOUR = 50;
@@ -60,7 +60,7 @@ interface MobileHourViewProps {
 
 export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
   const { onCreateEventForDate, activeBlock } = useAppContext();
-  const isCalendarLocked = useCalendarStore((s) => s.isCalendarLocked);
+  const { isEffectivelyLocked } = useEffectiveCalendarLock();
 
   const openTimeSlot = (date: Date, hour: number, minute: number) => {
     const clickedDateTime = new Date(date);
@@ -71,7 +71,7 @@ export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
 
   const { handlePointerDownCapture, getSelectionPreviewStyle, isDragCreating } = useHourViewDragCreate({
     pixelsPerHour: PIXELS_PER_HOUR,
-    isEnabled: !isCalendarLocked,
+    isEnabled: !isEffectivelyLocked,
     onCreateEventForDate,
     isDragBlocked: !!activeBlock,
     onTapSlot: (date, startMinutes) => {
@@ -249,7 +249,7 @@ export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
                   today ? 'bg-[var(--color-accent)]/5' : ''
                 }`}
                 style={{ minWidth: '42px', height: '1200px' }}
-                onPointerDownCapture={!isCalendarLocked ? handlePointerDownCapture(date) : undefined}
+                onPointerDownCapture={!isEffectivelyLocked ? handlePointerDownCapture(date) : undefined}
               >
                 {/* Hour grid lines */}
                 {Array.from({ length: 24 }, (_, i) => i).map((hour) => (
@@ -279,7 +279,7 @@ export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
                         >
                           <div
                             className="h-[12.5px] cursor-pointer hover:bg-[var(--color-bg-tertiary)]/10 transition-colors pointer-events-auto"
-                            onClick={isCalendarLocked ? () => openTimeSlot(date, hour, minute) : undefined}
+                            onClick={isEffectivelyLocked ? () => openTimeSlot(date, hour, minute) : undefined}
                           />
                         </DroppableTimeSlot>
                       ))

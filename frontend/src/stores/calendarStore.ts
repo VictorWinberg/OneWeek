@@ -32,12 +32,17 @@ interface CalendarState {
   selectedDate: Date;
   selectedBlock: Block | null;
   isCalendarLocked: boolean;
+  /** Temporary unlock for the current press-and-hold gesture (not persisted) */
+  isPressUnlockActive: boolean;
+  /** Set when press-unlock ends so dragEnd can still apply the drop after pointerup */
+  pressUnlockDropPending: boolean;
 
   // Actions
   setSelectedDate: (date: Date) => void;
   selectBlock: (block: Block | null) => void;
   setCalendarLocked: (locked: boolean) => void;
   toggleCalendarLocked: () => void;
+  setPressUnlockActive: (active: boolean) => void;
 }
 
 export const useCalendarStore = create<CalendarState>((set) => ({
@@ -45,6 +50,8 @@ export const useCalendarStore = create<CalendarState>((set) => ({
   selectedDate: new Date(),
   selectedBlock: null,
   isCalendarLocked: readCalendarLockedFromStorage(),
+  isPressUnlockActive: false,
+  pressUnlockDropPending: false,
 
   // Actions
   setSelectedDate: (date) => {
@@ -64,7 +71,15 @@ export const useCalendarStore = create<CalendarState>((set) => ({
     set((state) => {
       const locked = !state.isCalendarLocked;
       persistCalendarLocked(locked);
-      return { isCalendarLocked: locked };
+      return { isCalendarLocked: locked, isPressUnlockActive: false, pressUnlockDropPending: false };
     });
+  },
+
+  setPressUnlockActive: (active) => {
+    if (active) {
+      set({ isPressUnlockActive: true, pressUnlockDropPending: true });
+    } else {
+      set({ isPressUnlockActive: false });
+    }
   },
 }));

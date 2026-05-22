@@ -59,14 +59,14 @@ export function useHourViewDragCreate({
 
   const finishDrag = useCallback(
     (drag: ActiveDrag, endClientY: number) => {
-      const endMinutes = clientYToMinutes(endClientY, drag.columnEl);
+      const rawEndMinutes = clientYToMinutes(endClientY, drag.columnEl);
 
       if (!drag.didExceedThreshold) {
         onTapSlot?.(drag.date, drag.startMinutes);
         return;
       }
 
-      const { startMinutes, endMinutes } = normalizeMinuteRange(drag.startMinutes, endMinutes);
+      const { startMinutes, endMinutes } = normalizeMinuteRange(drag.startMinutes, rawEndMinutes);
       const { startTime, endTime } = minuteRangeToTimeStrings(startMinutes, endMinutes);
       onCreateEventForDate?.(drag.date, undefined, startTime, endTime);
     },

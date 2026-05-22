@@ -12,6 +12,10 @@ import { handleDragDrop, type EventMutations, type FullDropData } from '@/utils/
 import { useAppContext } from '@/contexts/AppContext';
 import { useCalendarStore } from '@/stores/calendarStore';
 import { getIsEffectivelyLocked } from '@/hooks/useEffectiveCalendarLock';
+import {
+  CALENDAR_PRESS_UNLOCK_HOLD_MS,
+  CALENDAR_PRESS_UNLOCK_MOVEMENT_TOLERANCE_PX,
+} from '@/constants/calendarInteraction';
 
 export interface UseDragAndDropOptions {
   blocks: Block[];
@@ -31,6 +35,7 @@ export interface UseDragAndDropResult {
 export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragAndDropOptions): UseDragAndDropResult {
   const { holdingBlockId, setHolding, setActiveBlock } = useAppContext();
   const setPressUnlockActive = useCalendarStore((s) => s.setPressUnlockActive);
+  const isCalendarLocked = useCalendarStore((s) => s.isCalendarLocked);
   // Use ref to access current holdingBlockId synchronously in handleDragStart
   const holdingBlockIdRef = useRef<string | null>(null);
   /** Set in handleDragStart only when drag was allowed (not effectively locked) */
@@ -41,20 +46,25 @@ export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragA
     holdingBlockIdRef.current = holdingBlockId;
   }, [holdingBlockId]);
 
-  // Configure sensors based on device type
+  // When locked, require the same hold delay as press-unlock so drag can start in one gesture
+  const lockedActivation = {
+    delay: CALENDAR_PRESS_UNLOCK_HOLD_MS,
+    tolerance: isMobile ? 5 : CALENDAR_PRESS_UNLOCK_MOVEMENT_TOLERANCE_PX,
+  } as const;
+  const unlockedActivation = {
+    distance: isMobile ? 3 : 8,
+  } as const;
+
   const sensors = useSensors(
     useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: isMobile ? 3 : 8,
-      },
+      activationConstraint: isCalendarLocked ? lockedActivation : unlockedActivation,
     }),
     ...(isMobile
       ? [
           useSensor(TouchSensor, {
-            activationConstraint: {
-              delay: 150,
-              tolerance: 5,
-            },
+            activationConstraint: isCalendarLocked
+              ? lockedActivation
+              : { delay: 150, tolerance: 5 },
           }),
         ]
       : [])

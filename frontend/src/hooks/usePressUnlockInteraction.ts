@@ -1,9 +1,10 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useCalendarStore } from '@/stores/calendarStore';
 import { useAppContext } from '@/contexts/AppContext';
-
-const HOLD_DURATION_MS = 300;
-const MOVEMENT_THRESHOLD_PX = 8;
+import {
+  CALENDAR_PRESS_UNLOCK_HOLD_MS,
+  CALENDAR_PRESS_UNLOCK_MOVEMENT_TOLERANCE_PX,
+} from '@/constants/calendarInteraction';
 
 const IGNORE_SELECTOR =
   'button:not([data-event-card]), a, input, textarea, select, [role="button"]:not([data-event-card])';
@@ -102,14 +103,15 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
           if (!session || session.unlocked) return;
 
           session.unlocked = true;
-          setPressUnlockActiveRef.current(true);
-          onUnlockRef.current?.();
 
           const blockId = getBlockIdUnderPointer(session.startX, session.startY);
           if (blockId) {
             setHoldingRef.current(blockId);
           }
-        }, HOLD_DURATION_MS);
+
+          setPressUnlockActiveRef.current(true);
+          onUnlockRef.current?.();
+        }, CALENDAR_PRESS_UNLOCK_HOLD_MS);
 
         sessionRef.current = {
           pointerId: e.pointerId,
@@ -128,7 +130,7 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
         const deltaY = Math.abs(e.clientY - session.startY);
         const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
 
-        if (!session.unlocked && distance > MOVEMENT_THRESHOLD_PX) {
+        if (!session.unlocked && distance > CALENDAR_PRESS_UNLOCK_MOVEMENT_TOLERANCE_PX) {
           cancelPendingHold();
           return;
         }
@@ -172,13 +174,14 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
         scheduleEndSession();
       };
 
-      element.addEventListener('pointerdown', handlePointerDown);
+      // Capture so the unlock timer is scheduled before dnd-kit on child event cards
+      element.addEventListener('pointerdown', handlePointerDown, { capture: true });
       element.addEventListener('pointermove', handlePointerMove);
       element.addEventListener('pointerup', handlePointerUp);
       element.addEventListener('pointercancel', handlePointerCancel);
 
       cleanupRef.current = () => {
-        element.removeEventListener('pointerdown', handlePointerDown);
+        element.removeEventListener('pointerdown', handlePointerDown, { capture: true });
         element.removeEventListener('pointermove', handlePointerMove);
         element.removeEventListener('pointerup', handlePointerUp);
         element.removeEventListener('pointercancel', handlePointerCancel);

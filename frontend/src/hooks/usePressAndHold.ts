@@ -29,7 +29,7 @@ export function usePressAndHold({
   onHoldStart,
   onHoldEnd,
   isDragging,
-  holdDuration = 1000,
+  holdDuration = 300,
   movementThreshold = 8,
 }: UsePressAndHoldOptions): UsePressAndHoldResult {
   // React state for rendering (synced with state machine)

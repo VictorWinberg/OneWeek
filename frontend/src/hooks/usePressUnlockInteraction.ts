@@ -2,7 +2,7 @@ import { useEffect, useRef, useCallback } from 'react';
 import { useCalendarStore } from '@/stores/calendarStore';
 import { useAppContext } from '@/contexts/AppContext';
 
-const HOLD_DURATION_MS = 1000;
+const HOLD_DURATION_MS = 300;
 const MOVEMENT_THRESHOLD_PX = 8;
 
 const IGNORE_SELECTOR =
@@ -28,14 +28,14 @@ function shouldIgnoreTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * While the calendar is locked, holding pointer/touch still for 1s unlocks it
+ * While the calendar is locked, holding pointer/touch still for 300ms unlocks it
  * for the current gesture. If the pointer is over an event, that event enters
  * hold/drag state. Releasing pointer locks the calendar again.
  *
  * Returns a ref callback — attach it to the week/content container element.
  */
 export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractionOptions = {}) {
-  const { setHolding, setActiveBlock, activeBlock } = useAppContext();
+  const { setHolding, setActiveBlock } = useAppContext();
   const setPressUnlockActive = useCalendarStore((s) => s.setPressUnlockActive);
   const onUnlockRef = useRef(onUnlock);
 
@@ -54,15 +54,13 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
   const setPressUnlockActiveRef = useRef(setPressUnlockActive);
   const setHoldingRef = useRef(setHolding);
   const setActiveBlockRef = useRef(setActiveBlock);
-  const activeBlockRef = useRef(activeBlock);
   const cleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     setPressUnlockActiveRef.current = setPressUnlockActive;
     setHoldingRef.current = setHolding;
     setActiveBlockRef.current = setActiveBlock;
-    activeBlockRef.current = activeBlock;
-  }, [setPressUnlockActive, setHolding, setActiveBlock, activeBlock]);
+  }, [setPressUnlockActive, setHolding, setActiveBlock]);
 
   const endSession = useCallback(() => {
     const session = sessionRef.current;
@@ -71,7 +69,7 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
     }
     sessionRef.current = null;
     setPressUnlockActiveRef.current(false);
-    useCalendarStore.setState({ pressUnlockDropPending: false });
+    useCalendarStore.setState({ pressUnlockDropPending: false, isHourViewDragCreating: false });
     setHoldingRef.current(null);
     setActiveBlockRef.current(null);
   }, []);
@@ -143,19 +141,35 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
         }
       };
 
+      const scheduleEndSession = () => {
+        // Run after dnd-kit / drag-create pointerup handlers on the same event
+        queueMicrotask(() => {
+          endSession();
+        });
+      };
+
       const handlePointerUp = (e: PointerEvent) => {
         const session = sessionRef.current;
         if (!session || e.pointerId !== session.pointerId) return;
-        // Let drag-end clean up if a drag is in progress (pointerup fires before dnd-kit ends the drag)
-        if (activeBlockRef.current) return;
-        endSession();
+
+        if (!session.unlocked) {
+          endSession();
+          return;
+        }
+
+        scheduleEndSession();
       };
 
       const handlePointerCancel = (e: PointerEvent) => {
         const session = sessionRef.current;
         if (!session || e.pointerId !== session.pointerId) return;
-        if (activeBlockRef.current) return;
-        endSession();
+
+        if (!session.unlocked) {
+          endSession();
+          return;
+        }
+
+        scheduleEndSession();
       };
 
       element.addEventListener('pointerdown', handlePointerDown);

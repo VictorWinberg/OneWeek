@@ -72,7 +72,6 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
 
   const { handlePointerDownCapture, getSelectionPreviewStyle } = useHourViewDragCreate({
     pixelsPerHour: PIXELS_PER_HOUR,
-    isEnabled: !isEffectivelyLocked,
     onCreateEventForDate,
     isDragBlocked: !!activeBlock,
     onTapSlot: (date, startMinutes) => {
@@ -191,7 +190,7 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
                 className={`flex-1 border-r border-[var(--color-bg-tertiary)] last:border-r-0 min-w-[80px] relative ${
                   today ? 'bg-[var(--color-accent)]/5' : ''
                 }`}
-                onPointerDownCapture={!isEffectivelyLocked ? handlePointerDownCapture(date) : undefined}
+                onPointerDownCapture={handlePointerDownCapture(date)}
               >
                 {/* Hour grid lines */}
                 {hours.map((hour) => (

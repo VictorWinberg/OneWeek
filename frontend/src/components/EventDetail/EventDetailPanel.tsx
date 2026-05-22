@@ -10,7 +10,6 @@ import { RecurrenceSelector } from '@/components/EventDetail/RecurrenceSelector'
 import { DateTimeFields } from '@/components/EventDetail/DateTimeFields';
 import { EventPanelLayout } from '@/components/EventDetail/EventPanelLayout';
 import { EventFormFields } from '@/components/EventDetail/EventFormFields';
-import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { RecurringUpdateDialog, type RecurringUpdateMode } from '@/components/EventDetail/RecurringUpdateDialog';
 import { createAllDayDateRange, createTimedDateRange } from '@/utils/eventFormUtils';
@@ -213,8 +212,6 @@ export function EventDetailPanel({ block, onClose }: EventDetailPanelProps) {
     }
     setError(null);
   }, [block, masterRecurrence]);
-
-  useEscapeKey(onClose);
 
   if (!block) return null;
 

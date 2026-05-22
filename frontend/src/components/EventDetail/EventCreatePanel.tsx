@@ -7,7 +7,6 @@ import { ResponsibilitySelector } from '@/components/EventDetail/ResponsibilityS
 import { DateTimeFields } from '@/components/EventDetail/DateTimeFields';
 import { EventPanelLayout } from '@/components/EventDetail/EventPanelLayout';
 import { EventFormFields } from '@/components/EventDetail/EventFormFields';
-import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { calculateSmartDefaultTimes, calculateEndTimeWithDuration } from '@/utils/timeUtils';
 import { getDefaultCalendarId, prepareEventData } from '@/utils/eventCreationUtils';
 import type { RecurrenceRule } from '@/types/block';
@@ -85,8 +84,6 @@ export function EventCreatePanel({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, defaultDate, defaultCalendarId, defaultStartTime, defaultEndTime, config.calendars, user?.email]);
-
-  useEscapeKey(onClose);
 
   if (!isOpen) return null;
 

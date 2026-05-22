@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useEscapeKey } from '@/hooks/useEscapeKey';
 
 interface EventPanelLayoutProps {
   onClose: () => void;
@@ -9,6 +10,8 @@ interface EventPanelLayoutProps {
 }
 
 export function EventPanelLayout({ onClose, header, children, footer, borderColor }: EventPanelLayoutProps) {
+  useEscapeKey(onClose);
+
   return (
     <>
       {/* Backdrop */}

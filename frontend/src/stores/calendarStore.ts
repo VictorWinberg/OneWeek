@@ -36,6 +36,8 @@ interface CalendarState {
   isPressUnlockActive: boolean;
   /** Set when press-unlock ends so dragEnd can still apply the drop after pointerup */
   pressUnlockDropPending: boolean;
+  /** Block id under pointer when press-unlock fired (sync read for drag start) */
+  pressUnlockBlockId: string | null;
   /** True while drag-to-create selection is active in hour view */
   isHourViewDragCreating: boolean;
 
@@ -55,6 +57,7 @@ export const useCalendarStore = create<CalendarState>((set) => ({
   isCalendarLocked: readCalendarLockedFromStorage(),
   isPressUnlockActive: false,
   pressUnlockDropPending: false,
+  pressUnlockBlockId: null,
   isHourViewDragCreating: false,
 
   // Actions
@@ -79,6 +82,7 @@ export const useCalendarStore = create<CalendarState>((set) => ({
         isCalendarLocked: locked,
         isPressUnlockActive: false,
         pressUnlockDropPending: false,
+        pressUnlockBlockId: null,
         isHourViewDragCreating: false,
       };
     });

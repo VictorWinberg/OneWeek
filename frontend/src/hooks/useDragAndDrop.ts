@@ -93,8 +93,11 @@ export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragA
       if (isMobile) {
         const currentHoldingBlockId = holdingBlockIdRef.current;
         if (currentHoldingBlockId !== blockId) {
-          // Drag started without proper hold state - cancel it
-          return;
+          const { isPressUnlockActive, pressUnlockBlockId } = useCalendarStore.getState();
+          // Press-unlock sets holding via React state; block id is also in the store for sync reads
+          if (!(isPressUnlockActive && pressUnlockBlockId === blockId)) {
+            return;
+          }
         }
       }
 
@@ -120,7 +123,7 @@ export function useDragAndDrop({ blocks, mutations, isMobile = false }: UseDragA
       setActiveBlock(null);
       setHolding(null);
       setPressUnlockActive(false);
-      useCalendarStore.setState({ pressUnlockDropPending: false });
+      useCalendarStore.setState({ pressUnlockDropPending: false, pressUnlockBlockId: null });
 
       if (!allowDrop) return;
 

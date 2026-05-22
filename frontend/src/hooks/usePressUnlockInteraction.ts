@@ -70,7 +70,10 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
     }
     sessionRef.current = null;
     setPressUnlockActiveRef.current(false);
-    useCalendarStore.setState({ pressUnlockDropPending: false, isHourViewDragCreating: false });
+    useCalendarStore.setState({
+      pressUnlockBlockId: null,
+      isHourViewDragCreating: false,
+    });
     setHoldingRef.current(null);
     setActiveBlockRef.current(null);
   }, []);
@@ -105,6 +108,7 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
           session.unlocked = true;
 
           const blockId = getBlockIdUnderPointer(session.startX, session.startY);
+          useCalendarStore.setState({ pressUnlockBlockId: blockId });
           if (blockId) {
             setHoldingRef.current(blockId);
           }
@@ -147,6 +151,12 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
         // Run after dnd-kit / drag-create pointerup handlers on the same event
         queueMicrotask(() => {
           endSession();
+          // Clear drop-pending if dragEnd did not run (e.g. release without dragging)
+          queueMicrotask(() => {
+            if (useCalendarStore.getState().pressUnlockDropPending) {
+              useCalendarStore.setState({ pressUnlockDropPending: false });
+            }
+          });
         });
       };
 

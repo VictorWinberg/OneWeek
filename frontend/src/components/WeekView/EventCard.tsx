@@ -66,7 +66,7 @@ export function EventCard({
     opacity: isDragging ? 0.3 : 1,
     backgroundColor: person ? `color-mix(in srgb, ${person.color} 25%, var(--color-bg-secondary))` : 'transparent',
     borderLeft: person ? `4px solid ${person.color}` : 'none',
-    touchAction: isDraggable ? 'none' : 'pan-y',
+    touchAction: canDrag ? 'none' : 'pan-y',
     transform: isHolding && !isDragging ? 'scale(1.05)' : undefined,
     transition: isHolding && !isDragging ? 'transform 0.1s ease-out' : undefined,
   } as React.CSSProperties;

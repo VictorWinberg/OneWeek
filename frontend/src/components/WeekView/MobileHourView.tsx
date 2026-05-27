@@ -71,7 +71,6 @@ export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
 
   const { handlePointerDownCapture, getSelectionPreviewStyle, isDragCreating } = useHourViewDragCreate({
     pixelsPerHour: PIXELS_PER_HOUR,
-    isEnabled: !isEffectivelyLocked,
     onCreateEventForDate,
     isDragBlocked: !!activeBlock,
     onTapSlot: (date, startMinutes) => {
@@ -249,7 +248,7 @@ export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
                   today ? 'bg-[var(--color-accent)]/5' : ''
                 }`}
                 style={{ minWidth: '42px', height: '1200px' }}
-                onPointerDownCapture={!isEffectivelyLocked ? handlePointerDownCapture(date) : undefined}
+                onPointerDownCapture={handlePointerDownCapture(date)}
               >
                 {/* Hour grid lines */}
                 {Array.from({ length: 24 }, (_, i) => i).map((hour) => (

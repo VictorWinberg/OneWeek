@@ -1,9 +1,10 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useCalendarStore } from '@/stores/calendarStore';
 import { useAppContext } from '@/contexts/AppContext';
-
-const HOLD_DURATION_MS = 1000;
-const MOVEMENT_THRESHOLD_PX = 8;
+import {
+  CALENDAR_PRESS_UNLOCK_HOLD_MS,
+  CALENDAR_PRESS_UNLOCK_MOVEMENT_TOLERANCE_PX,
+} from '@/constants/calendarInteraction';
 
 const IGNORE_SELECTOR =
   'button:not([data-event-card]), a, input, textarea, select, [role="button"]:not([data-event-card])';
@@ -28,14 +29,14 @@ function shouldIgnoreTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * While the calendar is locked, holding pointer/touch still for 1s unlocks it
+ * While the calendar is locked, holding pointer/touch still for 300ms unlocks it
  * for the current gesture. If the pointer is over an event, that event enters
  * hold/drag state. Releasing pointer locks the calendar again.
  *
  * Returns a ref callback — attach it to the week/content container element.
  */
 export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractionOptions = {}) {
-  const { setHolding, setActiveBlock, activeBlock } = useAppContext();
+  const { setHolding, setActiveBlock } = useAppContext();
   const setPressUnlockActive = useCalendarStore((s) => s.setPressUnlockActive);
   const onUnlockRef = useRef(onUnlock);
 
@@ -54,15 +55,13 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
   const setPressUnlockActiveRef = useRef(setPressUnlockActive);
   const setHoldingRef = useRef(setHolding);
   const setActiveBlockRef = useRef(setActiveBlock);
-  const activeBlockRef = useRef(activeBlock);
   const cleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     setPressUnlockActiveRef.current = setPressUnlockActive;
     setHoldingRef.current = setHolding;
     setActiveBlockRef.current = setActiveBlock;
-    activeBlockRef.current = activeBlock;
-  }, [setPressUnlockActive, setHolding, setActiveBlock, activeBlock]);
+  }, [setPressUnlockActive, setHolding, setActiveBlock]);
 
   const endSession = useCallback(() => {
     const session = sessionRef.current;
@@ -71,7 +70,10 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
     }
     sessionRef.current = null;
     setPressUnlockActiveRef.current(false);
-    useCalendarStore.setState({ pressUnlockDropPending: false });
+    useCalendarStore.setState({
+      pressUnlockBlockId: null,
+      isHourViewDragCreating: false,
+    });
     setHoldingRef.current(null);
     setActiveBlockRef.current(null);
   }, []);
@@ -104,14 +106,16 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
           if (!session || session.unlocked) return;
 
           session.unlocked = true;
-          setPressUnlockActiveRef.current(true);
-          onUnlockRef.current?.();
 
           const blockId = getBlockIdUnderPointer(session.startX, session.startY);
+          useCalendarStore.setState({ pressUnlockBlockId: blockId });
           if (blockId) {
             setHoldingRef.current(blockId);
           }
-        }, HOLD_DURATION_MS);
+
+          setPressUnlockActiveRef.current(true);
+          onUnlockRef.current?.();
+        }, CALENDAR_PRESS_UNLOCK_HOLD_MS);
 
         sessionRef.current = {
           pointerId: e.pointerId,
@@ -130,7 +134,7 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
         const deltaY = Math.abs(e.clientY - session.startY);
         const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
 
-        if (!session.unlocked && distance > MOVEMENT_THRESHOLD_PX) {
+        if (!session.unlocked && distance > CALENDAR_PRESS_UNLOCK_MOVEMENT_TOLERANCE_PX) {
           cancelPendingHold();
           return;
         }
@@ -143,28 +147,51 @@ export function usePressUnlockInteraction({ onUnlock }: UsePressUnlockInteractio
         }
       };
 
+      const scheduleEndSession = () => {
+        // Run after dnd-kit / drag-create pointerup handlers on the same event
+        queueMicrotask(() => {
+          endSession();
+          // Clear drop-pending if dragEnd did not run (e.g. release without dragging)
+          queueMicrotask(() => {
+            if (useCalendarStore.getState().pressUnlockDropPending) {
+              useCalendarStore.setState({ pressUnlockDropPending: false });
+            }
+          });
+        });
+      };
+
       const handlePointerUp = (e: PointerEvent) => {
         const session = sessionRef.current;
         if (!session || e.pointerId !== session.pointerId) return;
-        // Let drag-end clean up if a drag is in progress (pointerup fires before dnd-kit ends the drag)
-        if (activeBlockRef.current) return;
-        endSession();
+
+        if (!session.unlocked) {
+          endSession();
+          return;
+        }
+
+        scheduleEndSession();
       };
 
       const handlePointerCancel = (e: PointerEvent) => {
         const session = sessionRef.current;
         if (!session || e.pointerId !== session.pointerId) return;
-        if (activeBlockRef.current) return;
-        endSession();
+
+        if (!session.unlocked) {
+          endSession();
+          return;
+        }
+
+        scheduleEndSession();
       };
 
-      element.addEventListener('pointerdown', handlePointerDown);
+      // Capture so the unlock timer is scheduled before dnd-kit on child event cards
+      element.addEventListener('pointerdown', handlePointerDown, { capture: true });
       element.addEventListener('pointermove', handlePointerMove);
       element.addEventListener('pointerup', handlePointerUp);
       element.addEventListener('pointercancel', handlePointerCancel);
 
       cleanupRef.current = () => {
-        element.removeEventListener('pointerdown', handlePointerDown);
+        element.removeEventListener('pointerdown', handlePointerDown, { capture: true });
         element.removeEventListener('pointermove', handlePointerMove);
         element.removeEventListener('pointerup', handlePointerUp);
         element.removeEventListener('pointercancel', handlePointerCancel);

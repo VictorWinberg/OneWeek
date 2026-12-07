@@ -111,7 +111,7 @@ export function MobileListView({ weekDays, blocks }: MobileListViewProps) {
   };
 
   return (
-    <div className="overflow-y-auto h-full">
+    <div data-week-scroll className="overflow-y-auto h-full">
       {weekDays.map((date) => {
         const dayBlocks = sortBlocksForList(getBlocksForDay(blocks, date));
         const isCurrentDay = isToday(date);

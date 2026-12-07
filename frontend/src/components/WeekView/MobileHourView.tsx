@@ -7,12 +7,10 @@ import { EventCard } from '@/components/WeekView/EventCard';
 import { useAppContext } from '@/contexts/AppContext';
 import { CurrentTimeIndicator } from '@/components/WeekView/CurrentTimeIndicator';
 import { useHourViewDragCreate } from '@/hooks/useHourViewDragCreate';
-import { useEffectiveCalendarLock } from '@/hooks/useEffectiveCalendarLock';
+import { DragCreatePreview } from '@/components/WeekView/DragCreatePreview';
 import type { Block } from '@/types';
 
 const PIXELS_PER_HOUR = 50;
-const DRAG_CREATE_PREVIEW_CLASS =
-  'absolute left-0 right-0 border-2 border-[var(--color-accent)] bg-[var(--color-bg-secondary)] rounded pointer-events-none z-20 before:absolute before:inset-0 before:bg-[var(--color-accent)]/10 before:rounded';
 
 interface DroppableTimeSlotProps {
   id: string;
@@ -60,7 +58,6 @@ interface MobileHourViewProps {
 
 export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
   const { onCreateEventForDate, activeBlock } = useAppContext();
-  const { isEffectivelyLocked } = useEffectiveCalendarLock();
 
   const openTimeSlot = (date: Date, hour: number, minute: number) => {
     const clickedDateTime = new Date(date);
@@ -69,15 +66,10 @@ export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
     onCreateEventForDate?.(clickedDateTime, undefined, startTime, endTime);
   };
 
-  const { handlePointerDownCapture, getSelectionPreviewStyle, isDragCreating } = useHourViewDragCreate({
+  const { getColumnProps, getSelectionPreview, shouldIgnoreClick, isDragCreating } = useHourViewDragCreate({
     pixelsPerHour: PIXELS_PER_HOUR,
     onCreateEventForDate,
     isDragBlocked: !!activeBlock,
-    onTapSlot: (date, startMinutes) => {
-      const hour = Math.floor(startMinutes / 60);
-      const minute = startMinutes % 60;
-      openTimeSlot(date, hour, minute);
-    },
   });
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -97,13 +89,11 @@ export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
       // Store current scroll position to prevent any scroll drift
       const scrollTop = container.scrollTop;
 
-      // Prevent scroll on the container - be very aggressive
+      // Keep the grid still under the finger. Don't stop propagation: the drag
+      // handlers (dnd-kit, drag-create) listen for these events on the document.
       const preventScroll = (e: Event) => {
-        e.preventDefault();
-        e.stopPropagation();
-        // Force scroll position to stay fixed
+        if (e.cancelable) e.preventDefault();
         container.scrollTop = scrollTop;
-        return false;
       };
 
       container.addEventListener('touchmove', preventScroll, { passive: false, capture: true });
@@ -213,8 +203,9 @@ export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
       {/* Hourly Events Section - Scrollable */}
       <div
         ref={scrollContainerRef}
-        className="flex flex-1 w-full overflow-y-auto overflow-x-hidden"
-        style={{ touchAction: 'pan-y' }}
+        data-week-scroll
+        className="flex flex-1 w-full overflow-y-auto overflow-x-hidden select-none"
+        style={{ touchAction: 'pan-y', WebkitTouchCallout: 'none' }}
       >
         <div className="flex w-full">
           {/* Time column */}
@@ -239,7 +230,7 @@ export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
             const today = isToday(date);
             const dayBlocks = getBlocksForDay(blocks, date).filter((block) => !block.allDay);
 
-            const selectionPreviewStyle = getSelectionPreviewStyle(date);
+            const selectionPreview = getSelectionPreview(date);
 
             return (
               <div
@@ -248,7 +239,7 @@ export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
                   today ? 'bg-[var(--color-accent)]/5' : ''
                 }`}
                 style={{ minWidth: '42px', height: '1200px' }}
-                onPointerDownCapture={handlePointerDownCapture(date)}
+                {...getColumnProps(date)}
               >
                 {/* Hour grid lines */}
                 {Array.from({ length: 24 }, (_, i) => i).map((hour) => (
@@ -258,9 +249,7 @@ export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
                 {/* Current time indicator */}
                 <CurrentTimeIndicator date={date} variant="line" pixelsPerHour={PIXELS_PER_HOUR} />
 
-                {selectionPreviewStyle && (
-                  <div className={DRAG_CREATE_PREVIEW_CLASS} style={selectionPreviewStyle} />
-                )}
+                {selectionPreview && <DragCreatePreview preview={selectionPreview} compact />}
 
                 {/* 15-minute droppable time slots overlay */}
                 <div className="absolute top-0 left-0 right-0 bottom-0 pointer-events-none">
@@ -278,7 +267,9 @@ export function MobileHourView({ weekDays, blocks }: MobileHourViewProps) {
                         >
                           <div
                             className="h-[12.5px] cursor-pointer hover:bg-[var(--color-bg-tertiary)]/10 transition-colors pointer-events-auto"
-                            onClick={isEffectivelyLocked ? () => openTimeSlot(date, hour, minute) : undefined}
+                            onClick={() => {
+                            if (!shouldIgnoreClick()) openTimeSlot(date, hour, minute);
+                          }}
                           />
                         </DroppableTimeSlot>
                       ))

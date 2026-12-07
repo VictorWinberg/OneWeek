@@ -18,6 +18,12 @@ describe('timeGridUtils', () => {
       expect(yOffsetToSnappedMinutes(50, 50)).toBe(60);
       expect(yOffsetToSnappedMinutes(56, 50)).toBe(60);
     });
+
+    it('floors to the grid line above when asked', () => {
+      expect(yOffsetToSnappedMinutes(74, 60, 15, 'floor')).toBe(60);
+      expect(yOffsetToSnappedMinutes(75, 60, 15, 'floor')).toBe(75);
+      expect(yOffsetToSnappedMinutes(74, 60, 15, 'round')).toBe(75);
+    });
   });
 
   describe('normalizeMinuteRange', () => {

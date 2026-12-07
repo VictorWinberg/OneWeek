@@ -1,163 +1,240 @@
 import { useRef, useCallback, useState, useEffect } from 'react';
-import { useAppContext } from '@/contexts/AppContext';
 import { useCalendarStore } from '@/stores/calendarStore';
-import { getIsEffectivelyLocked } from '@/hooks/useEffectiveCalendarLock';
+
+/** Duration of the slide that finishes (or reverts) a swipe */
+export const SWIPE_ANIMATION_MS = 250;
+
+/** Controls that keep their own touch handling; event cards are fine to swipe across */
+const IGNORE_SELECTOR =
+  'a, input, textarea, select, button:not([data-event-card]), [role="button"]:not([data-event-card])';
+
+/** A flick this fast (px/ms) changes week even if it was short */
+const FLICK_VELOCITY = 0.4;
+const FLICK_MIN_DISTANCE_PX = 24;
+const VELOCITY_SAMPLE_MS = 8;
+
+/** If the week has not changed this long after a completed swipe, re-centre anyway */
+const WEEK_CHANGE_TIMEOUT_MS = 600;
 
 interface UseSwipeNavigationOptions {
   onPrevWeek?: () => void;
   onNextWeek?: () => void;
   /**
-   * Minimum distance in pixels to trigger navigation (default: 100)
+   * Distance in pixels that commits the week change on release (default: 100)
    */
   threshold?: number;
   /**
-   * Minimum horizontal movement to start swipe (default: 10)
+   * Movement before the gesture is classified as swipe or scroll (default: 10)
    */
-  minHorizontalMovement?: number;
-  /**
-   * Maximum vertical movement allowed for horizontal swipe (default: 50)
-   */
-  maxVerticalMovement?: number;
+  minMovement?: number;
   /**
    * Disable swipe navigation
    */
   isDisabled?: boolean;
   /**
-   * Container width for calculating swipe limits
+   * Width of one week pane; the strip slides this far when a swipe completes
    */
   containerWidth?: number;
 }
 
-interface SwipeState {
+interface SwipeTracking {
+  touchId: number;
   startX: number;
   startY: number;
-  currentX: number;
+  /** Offset applied to the strip (after edge resistance) */
+  offsetX: number;
+  lastX: number;
+  lastTime: number;
+  velocityX: number;
   isSwiping: boolean;
 }
 
-export interface SwipeNavigationState {
-  offsetX: number;
+function findTouch(list: TouchList, id: number): Touch | null {
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].identifier === id) return list[i];
+  }
+  return null;
 }
 
 /**
- * Hook for handling horizontal swipe navigation between weeks
- * Provides drag-like behavior where the view follows the finger
+ * Horizontal swipe between weeks. The week strip follows the finger, then slides
+ * the rest of the way (or back) on release.
+ *
+ * The first few pixels decide the gesture: mostly horizontal is a week swipe,
+ * mostly vertical is left to the browser as a scroll and never moves the strip.
+ * A long-press drag (moving or creating an event) takes over via `activeGesture`.
  */
 export function useSwipeNavigation({
   onPrevWeek,
   onNextWeek,
   threshold = 100,
-  minHorizontalMovement = 10,
-  maxVerticalMovement = 50,
+  minMovement = 10,
   isDisabled = false,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  containerWidth: _containerWidth = 0,
+  containerWidth = 0,
 }: UseSwipeNavigationOptions) {
-  const { activeBlock } = useAppContext();
-  const isPressUnlockActive = useCalendarStore((s) => s.isPressUnlockActive);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const swipeStateRef = useRef<SwipeState | null>(null);
-  const [swipeState, setSwipeState] = useState<SwipeNavigationState>({ offsetX: 0 });
+  const trackingRef = useRef<SwipeTracking | null>(null);
+  const animationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isAnimatingRef = useRef(false);
+  /** Swipe finished sliding; waiting for the container to re-centre on the new week */
+  const isAwaitingWeekChangeRef = useRef(false);
+  const [offsetX, setOffsetX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [isAnimating, setIsAnimating] = useState(false);
+  const [isAnimating, setIsAnimatingState] = useState(false);
 
-  const callbacksRef = useRef({ onPrevWeek, onNextWeek, activeBlock, isDisabled, isPressUnlockActive });
+  const optionsRef = useRef({ onPrevWeek, onNextWeek, isDisabled, containerWidth, threshold, minMovement });
   useEffect(() => {
-    callbacksRef.current = { onPrevWeek, onNextWeek, activeBlock, isDisabled, isPressUnlockActive };
-  }, [onPrevWeek, onNextWeek, activeBlock, isDisabled, isPressUnlockActive]);
+    optionsRef.current = { onPrevWeek, onNextWeek, isDisabled, containerWidth, threshold, minMovement };
+  }, [onPrevWeek, onNextWeek, isDisabled, containerWidth, threshold, minMovement]);
 
-  const handleTouchStart = useCallback((e: TouchEvent) => {
-    const { isDisabled, onPrevWeek, onNextWeek, activeBlock, isPressUnlockActive } = callbacksRef.current;
+  const setIsAnimating = useCallback((animating: boolean) => {
+    isAnimatingRef.current = animating;
+    setIsAnimatingState(animating);
+  }, []);
 
-    if (isDisabled || (!onPrevWeek && !onNextWeek)) return;
-    if (activeBlock || isPressUnlockActive) return;
-    if (!getIsEffectivelyLocked()) {
-      const target = e.target as HTMLElement;
-      if (
-        target.closest('button') ||
-        target.closest('a') ||
-        target.closest('[role="button"]') ||
-        target.closest('[data-event-card]')
-      ) {
-        return;
-      }
+  /** Slide the strip to `targetOffset`, then run `onDone` */
+  const animateTo = useCallback(
+    (targetOffset: number, onDone?: () => void) => {
+      if (animationTimerRef.current) clearTimeout(animationTimerRef.current);
+      setIsDragging(false);
+      setIsAnimating(true);
+      setOffsetX(targetOffset);
+      animationTimerRef.current = setTimeout(() => {
+        animationTimerRef.current = null;
+        setIsAnimating(false);
+        onDone?.();
+      }, SWIPE_ANIMATION_MS);
+    },
+    [setIsAnimating]
+  );
+
+  /** Snap back to the centre pane without animating (used when the week changes) */
+  const resetSwipeState = useCallback(() => {
+    if (animationTimerRef.current) {
+      clearTimeout(animationTimerRef.current);
+      animationTimerRef.current = null;
     }
-
-    const touch = e.touches[0];
-    swipeStateRef.current = {
-      startX: touch.clientX,
-      startY: touch.clientY,
-      currentX: touch.clientX,
-      isSwiping: false,
-    };
+    trackingRef.current = null;
+    isAwaitingWeekChangeRef.current = false;
+    setOffsetX(0);
     setIsDragging(false);
     setIsAnimating(false);
-  }, []);
+  }, [setIsAnimating]);
+
+  /** Give up the current swipe and slide back to the current week */
+  const abortSwipe = useCallback(() => {
+    const tracking = trackingRef.current;
+    trackingRef.current = null;
+    if (tracking?.isSwiping) animateTo(0);
+  }, [animateTo]);
+
+  const handleTouchStart = useCallback((e: TouchEvent) => {
+    const { isDisabled, onPrevWeek, onNextWeek } = optionsRef.current;
+
+    if (trackingRef.current) {
+      // A second finger: not a swipe any more
+      abortSwipe();
+      return;
+    }
+    if (isDisabled || (!onPrevWeek && !onNextWeek)) return;
+    if (isAnimatingRef.current || isAwaitingWeekChangeRef.current || e.touches.length !== 1) return;
+    if (useCalendarStore.getState().activeGesture !== 'none') return;
+    if ((e.target as HTMLElement).closest(IGNORE_SELECTOR)) return;
+
+    const touch = e.touches[0];
+    trackingRef.current = {
+      touchId: touch.identifier,
+      startX: touch.clientX,
+      startY: touch.clientY,
+      offsetX: 0,
+      lastX: touch.clientX,
+      lastTime: e.timeStamp,
+      velocityX: 0,
+      isSwiping: false,
+    };
+  }, [abortSwipe]);
 
   const handleTouchMove = useCallback(
     (e: TouchEvent) => {
-      if (!swipeStateRef.current) return;
+      const tracking = trackingRef.current;
+      if (!tracking) return;
 
-      if (useCalendarStore.getState().isPressUnlockActive || callbacksRef.current.activeBlock) {
-        swipeStateRef.current = null;
-        setSwipeState({ offsetX: 0 });
-        setIsDragging(false);
+      const touch = findTouch(e.touches, tracking.touchId);
+      if (!touch || useCalendarStore.getState().activeGesture !== 'none') {
+        abortSwipe();
         return;
       }
 
-      const touch = e.touches[0];
-      const deltaX = touch.clientX - swipeStateRef.current.startX;
-      const deltaY = Math.abs(touch.clientY - swipeStateRef.current.startY);
-      const absDeltaX = Math.abs(deltaX);
+      const { onPrevWeek, onNextWeek, minMovement } = optionsRef.current;
+      const deltaX = touch.clientX - tracking.startX;
+      const deltaY = touch.clientY - tracking.startY;
 
-      if (!swipeStateRef.current.isSwiping) {
-        if (absDeltaX < minHorizontalMovement) return;
+      if (!tracking.isSwiping) {
+        if (Math.hypot(deltaX, deltaY) < minMovement) return;
 
-        if (deltaY > maxVerticalMovement) {
-          swipeStateRef.current = null;
+        if (Math.abs(deltaX) <= Math.abs(deltaY)) {
+          // Vertical: the browser scrolls, and this touch never becomes a swipe
+          trackingRef.current = null;
           return;
         }
 
-        swipeStateRef.current.isSwiping = true;
+        tracking.isSwiping = true;
         setIsDragging(true);
       }
 
-      if (swipeStateRef.current.isSwiping && absDeltaX > minHorizontalMovement && e.cancelable) {
-        e.preventDefault();
+      if (e.cancelable) e.preventDefault();
+
+      // Sample velocity over at least a frame; events that arrive closer together
+      // than that would turn a slow drag into a huge spike
+      const elapsed = e.timeStamp - tracking.lastTime;
+      if (elapsed >= VELOCITY_SAMPLE_MS) {
+        const instantVelocity = (touch.clientX - tracking.lastX) / elapsed;
+        tracking.velocityX = tracking.velocityX * 0.4 + instantVelocity * 0.6;
+        tracking.lastX = touch.clientX;
+        tracking.lastTime = e.timeStamp;
       }
 
-      swipeStateRef.current.currentX = touch.clientX;
-      setSwipeState({ offsetX: deltaX });
+      // Rubber-band when there is no week to go to in that direction
+      const hasTarget = deltaX > 0 ? !!onPrevWeek : !!onNextWeek;
+      tracking.offsetX = hasTarget ? deltaX : deltaX * 0.25;
+      setOffsetX(tracking.offsetX);
     },
-    [minHorizontalMovement, maxVerticalMovement]
+    [abortSwipe]
   );
 
-  const handleTouchEnd = useCallback(() => {
-    if (!swipeStateRef.current) return;
+  const handleTouchEnd = useCallback(
+    (e: TouchEvent) => {
+      const tracking = trackingRef.current;
+      if (!tracking || !findTouch(e.changedTouches, tracking.touchId)) return;
+      trackingRef.current = null;
+      if (!tracking.isSwiping) return;
 
-    const { onPrevWeek, onNextWeek } = callbacksRef.current;
-    const deltaX = swipeStateRef.current.currentX - swipeStateRef.current.startX;
-    const absDeltaX = Math.abs(deltaX);
+      const { onPrevWeek, onNextWeek, containerWidth, threshold } = optionsRef.current;
+      const width = containerWidth || containerRef.current?.offsetWidth || window.innerWidth;
+      const distance = Math.abs(tracking.offsetX);
+      const direction = tracking.offsetX > 0 ? 1 : -1;
+      const goToWeek = direction > 0 ? onPrevWeek : onNextWeek;
 
-    setIsDragging(false);
+      const isFlick =
+        distance >= FLICK_MIN_DISTANCE_PX &&
+        Math.abs(tracking.velocityX) >= FLICK_VELOCITY &&
+        Math.sign(tracking.velocityX) === direction;
+      const isCommitted = distance >= Math.min(threshold, width / 3) || isFlick;
 
-    if (swipeStateRef.current.isSwiping && absDeltaX >= threshold) {
-      setIsAnimating(true);
-
-      if (deltaX > 0 && onPrevWeek) {
-        onPrevWeek();
-      } else if (deltaX < 0 && onNextWeek) {
-        onNextWeek();
+      if (goToWeek && isCommitted && e.type === 'touchend') {
+        // Slide the neighbouring week fully into view, then make it the current one.
+        // The offset stays put until the container sees the new date and re-centres.
+        animateTo(direction * width, () => {
+          isAwaitingWeekChangeRef.current = true;
+          goToWeek();
+          animationTimerRef.current = setTimeout(resetSwipeState, WEEK_CHANGE_TIMEOUT_MS);
+        });
+      } else {
+        animateTo(0);
       }
-
-      setTimeout(() => {
-        setIsAnimating(false);
-      }, 300);
-    }
-
-    swipeStateRef.current = null;
-    setSwipeState({ offsetX: 0 });
-  }, [threshold]);
+    },
+    [animateTo, resetSwipeState]
+  );
 
   useEffect(() => {
     const element = containerRef.current;
@@ -166,27 +243,19 @@ export function useSwipeNavigation({
     element.addEventListener('touchstart', handleTouchStart, { passive: true });
     element.addEventListener('touchmove', handleTouchMove, { passive: false });
     element.addEventListener('touchend', handleTouchEnd, { passive: true });
+    element.addEventListener('touchcancel', handleTouchEnd, { passive: true });
 
     return () => {
       element.removeEventListener('touchstart', handleTouchStart);
       element.removeEventListener('touchmove', handleTouchMove);
       element.removeEventListener('touchend', handleTouchEnd);
+      element.removeEventListener('touchcancel', handleTouchEnd);
     };
   }, [handleTouchStart, handleTouchMove, handleTouchEnd]);
 
-  const resetSwipeState = useCallback(() => {
-    swipeStateRef.current = null;
-    setSwipeState({ offsetX: 0 });
-    setIsDragging(false);
-    setIsAnimating(false);
-  }, []);
-
-  const getContainerProps = useCallback(() => {
-    return {
-      ref: containerRef,
-      style: {
-        touchAction: 'pan-y pinch-zoom' as const,
-      },
+  useEffect(() => {
+    return () => {
+      if (animationTimerRef.current) clearTimeout(animationTimerRef.current);
     };
   }, []);
 
@@ -195,11 +264,10 @@ export function useSwipeNavigation({
   }, []);
 
   return {
-    swipeState,
+    offsetX,
     isDragging,
     isAnimating,
     resetSwipeState,
     containerRef: containerRefCallback,
-    getContainerProps,
   };
 }

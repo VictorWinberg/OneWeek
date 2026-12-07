@@ -16,7 +16,6 @@ import TasksIcon from '@/assets/icons/tasks.svg?react';
 import PlusIcon from '@/assets/icons/plus.svg?react';
 import TodayIcon from '@/assets/icons/today.svg?react';
 import ViewModeIcon from '@/assets/icons/view-mode.svg?react';
-import { CalendarLockButton } from '@/components/WeekView/CalendarLockButton';
 
 interface NavigationBarProps {
   viewMode?: ViewMode;
@@ -181,8 +180,6 @@ export function NavigationBar({
 
               {/* Action buttons */}
               <div className="flex items-center gap-1 ml-auto">
-                <CalendarLockButton size="sm" />
-
                 {/* Create event button */}
                 {onCreateEventForDate && (
                   <button
@@ -271,7 +268,6 @@ export function NavigationBar({
         </span>
       </h1>
       <div className="flex items-center gap-4">
-        {viewMode && <CalendarLockButton />}
         {viewMode && <ViewModeSelector currentViewMode={viewMode} onViewModeChange={onViewModeChange} />}
         <NavigationIcons />
         <LogoutButton />

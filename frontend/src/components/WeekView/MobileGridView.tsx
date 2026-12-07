@@ -116,7 +116,7 @@ interface MobileGridViewProps {
 
 export function MobileGridView({ weekDays, blocks }: MobileGridViewProps) {
   return (
-    <div className="overflow-y-auto h-full">
+    <div data-week-scroll className="overflow-y-auto h-full">
       <div className="grid grid-cols-2 gap-2 p-2">
         {weekDays.map((date) => {
           const dayBlocks = sortBlocksByTime(getBlocksForDay(blocks, date));

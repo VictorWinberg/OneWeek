@@ -7,13 +7,11 @@ import { EventCard } from '@/components/WeekView/EventCard';
 import { useAppContext } from '@/contexts/AppContext';
 import { CurrentTimeIndicator } from '@/components/WeekView/CurrentTimeIndicator';
 import { useHourViewDragCreate } from '@/hooks/useHourViewDragCreate';
-import { useEffectiveCalendarLock } from '@/hooks/useEffectiveCalendarLock';
+import { DragCreatePreview } from '@/components/WeekView/DragCreatePreview';
 import type { DesktopViewRenderProps } from '@/components/WeekView/DesktopView';
 import type { Block } from '@/types';
 
 const PIXELS_PER_HOUR = 60;
-const DRAG_CREATE_PREVIEW_CLASS =
-  'absolute left-0 right-0 border-2 border-[var(--color-accent)] bg-[var(--color-bg-secondary)] rounded pointer-events-none z-20 before:absolute before:inset-0 before:bg-[var(--color-accent)]/10 before:rounded';
 
 interface DroppableTimeSlotProps {
   id: string;
@@ -61,7 +59,6 @@ export type HourViewProps = DesktopViewRenderProps;
 
 export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
   const { onCreateEventForDate } = useAppContext();
-  const { isEffectivelyLocked } = useEffectiveCalendarLock();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const hasScrolledRef = useRef(false);
 
@@ -70,15 +67,10 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
     onCreateEventForDate?.(date, undefined, startTime, endTime);
   };
 
-  const { handlePointerDownCapture, getSelectionPreviewStyle } = useHourViewDragCreate({
+  const { getColumnProps, getSelectionPreview, shouldIgnoreClick } = useHourViewDragCreate({
     pixelsPerHour: PIXELS_PER_HOUR,
     onCreateEventForDate,
     isDragBlocked: !!activeBlock,
-    onTapSlot: (date, startMinutes) => {
-      const hour = Math.floor(startMinutes / 60);
-      const minute = startMinutes % 60;
-      openTimeSlot(date, hour, minute);
-    },
   });
 
   // Auto-scroll to hour 8 (8am) on mount
@@ -182,7 +174,7 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
             const today = isToday(date);
             const dayBlocks = getBlocksForDay(blocks, date).filter((block) => !block.allDay);
 
-            const selectionPreviewStyle = getSelectionPreviewStyle(date);
+            const selectionPreview = getSelectionPreview(date);
 
             return (
               <div
@@ -190,7 +182,7 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
                 className={`flex-1 border-r border-[var(--color-bg-tertiary)] last:border-r-0 min-w-[80px] relative ${
                   today ? 'bg-[var(--color-accent)]/5' : ''
                 }`}
-                onPointerDownCapture={handlePointerDownCapture(date)}
+                {...getColumnProps(date)}
               >
                 {/* Hour grid lines */}
                 {hours.map((hour) => (
@@ -200,9 +192,7 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
                 {/* Current time indicator */}
                 <CurrentTimeIndicator date={date} variant="line" pixelsPerHour={PIXELS_PER_HOUR} />
 
-                {selectionPreviewStyle && (
-                  <div className={DRAG_CREATE_PREVIEW_CLASS} style={selectionPreviewStyle} />
-                )}
+                {selectionPreview && <DragCreatePreview preview={selectionPreview} />}
 
                 {/* 15-minute droppable time slots overlay */}
                 <div className="absolute top-0 left-0 right-0 bottom-0 pointer-events-none">
@@ -220,9 +210,9 @@ export function HourView({ blocks, weekDays, activeBlock }: HourViewProps) {
                       >
                         <div
                           className="h-[15px] cursor-pointer hover:bg-[var(--color-bg-tertiary)]/10 transition-colors pointer-events-auto"
-                          onClick={
-                            isEffectivelyLocked ? () => openTimeSlot(date, hour, minute) : undefined
-                          }
+                          onClick={() => {
+                            if (!shouldIgnoreClick()) openTimeSlot(date, hour, minute);
+                          }}
                         />
                       </DroppableTimeSlot>
                     ))

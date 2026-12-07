@@ -25,7 +25,7 @@ export function WeekViewDragOverlay({ compact = false, hideTime = false }: WeekV
   return (
     <DragOverlay>
       {activeBlock ? (
-        <div className="opacity-90">
+        <div className="opacity-90 scale-105 shadow-xl rounded-lg">
           <EventCard
             block={activeBlock}
             compact={compact}

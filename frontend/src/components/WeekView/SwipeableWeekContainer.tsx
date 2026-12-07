@@ -1,7 +1,16 @@
-import { useRef, useEffect, useLayoutEffect, useState, useCallback, startTransition, type ReactNode } from 'react';
+import {
+  memo,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useCallback,
+  startTransition,
+  type ReactNode,
+} from 'react';
 import { addWeeks, subWeeks } from 'date-fns';
-import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
-import { usePressUnlockInteraction } from '@/hooks/usePressUnlockInteraction';
+import { useSwipeNavigation, SWIPE_ANIMATION_MS } from '@/hooks/useSwipeNavigation';
 import { useWeekEvents } from '@/hooks/useCalendarQueries';
 import { getWeekDays } from '@/utils/dateUtils';
 import type { Block } from '@/types';
@@ -21,6 +30,34 @@ interface SwipeableWeekContainerProps {
   children: (weekData: WeekData) => ReactNode;
 }
 
+const NO_BLOCKS: Block[] = [];
+
+interface WeekPaneProps {
+  /** Any date in the week, as a timestamp so the pane only re-renders when the week changes */
+  dateTime: number;
+  blocks: Block[];
+  isLoading: boolean;
+  width: number;
+  render: (weekData: WeekData) => ReactNode;
+}
+
+/**
+ * One week of the strip. Memoized so that dragging the strip (which updates the
+ * container on every touch move) does not re-render three full week views.
+ */
+const WeekPane = memo(function WeekPane({ dateTime, blocks, isLoading, width, render }: WeekPaneProps) {
+  const weekData = useMemo<WeekData>(() => {
+    const date = new Date(dateTime);
+    return { date, weekDays: getWeekDays(date), blocks, isLoading };
+  }, [dateTime, blocks, isLoading]);
+
+  return (
+    <div className="h-full overflow-hidden flex flex-col" style={{ width: `${width}px`, flexShrink: 0 }}>
+      {render(weekData)}
+    </div>
+  );
+});
+
 export function SwipeableWeekContainer({
   selectedDate,
   onPrevWeek,
@@ -34,13 +71,9 @@ export function SwipeableWeekContainer({
   const prevWeekDate = subWeeks(selectedDate, 1);
   const nextWeekDate = addWeeks(selectedDate, 1);
 
-  const { data: currentBlocks = [], isLoading: isCurrentLoading } = useWeekEvents(selectedDate);
-  const { data: prevBlocks = [], isLoading: isPrevLoading } = useWeekEvents(prevWeekDate);
-  const { data: nextBlocks = [], isLoading: isNextLoading } = useWeekEvents(nextWeekDate);
-
-  const currentWeekDays = getWeekDays(selectedDate);
-  const prevWeekDays = getWeekDays(prevWeekDate);
-  const nextWeekDays = getWeekDays(nextWeekDate);
+  const { data: currentBlocks = NO_BLOCKS, isLoading: isCurrentLoading } = useWeekEvents(selectedDate);
+  const { data: prevBlocks = NO_BLOCKS, isLoading: isPrevLoading } = useWeekEvents(prevWeekDate);
+  const { data: nextBlocks = NO_BLOCKS, isLoading: isNextLoading } = useWeekEvents(nextWeekDate);
 
   useEffect(() => {
     const updateWidth = () => {
@@ -75,7 +108,7 @@ export function SwipeableWeekContainer({
   }, []);
 
   const {
-    swipeState,
+    offsetX,
     isDragging,
     isAnimating,
     resetSwipeState,
@@ -87,16 +120,28 @@ export function SwipeableWeekContainer({
     containerWidth,
   });
 
-  const pressUnlockRef = usePressUnlockInteraction({ onUnlock: resetSwipeState });
-
   const combinedRef = useCallback(
     (element: HTMLDivElement | null) => {
       containerRef.current = element;
       swipeContainerRef(element);
-      pressUnlockRef(element);
     },
-    [swipeContainerRef, pressUnlockRef]
+    [swipeContainerRef]
   );
+
+  // When a swipe starts, line the neighbouring weeks up with the current week's
+  // scroll position so the strip slides as one sheet.
+  const stripRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!isDragging || !stripRef.current) return;
+    const [prevPane, currentPane, nextPane] = Array.from(stripRef.current.children);
+    if (!currentPane) return;
+    currentPane.querySelectorAll('[data-week-scroll]').forEach((scroller, index) => {
+      for (const pane of [prevPane, nextPane]) {
+        const sibling = pane?.querySelectorAll('[data-week-scroll]')[index];
+        if (sibling) sibling.scrollTop = scroller.scrollTop;
+      }
+    });
+  }, [isDragging]);
 
   const [prevSelectedDate, setPrevSelectedDate] = useState(selectedDate);
   const dateChanged = prevSelectedDate.getTime() !== selectedDate.getTime();
@@ -116,28 +161,8 @@ export function SwipeableWeekContainer({
   }, [selectedDate, dateChanged]);
 
   const baseOffset = -containerWidth;
-  const effectiveOffsetX = dateChanged && !isDragging && !isAnimating ? 0 : swipeState.offsetX;
+  const effectiveOffsetX = dateChanged && !isDragging && !isAnimating ? 0 : offsetX;
   const transformX = baseOffset + effectiveOffsetX;
-  const prevWeekData: WeekData = {
-    date: prevWeekDate,
-    weekDays: prevWeekDays,
-    blocks: prevBlocks,
-    isLoading: isPrevLoading,
-  };
-
-  const currentWeekData: WeekData = {
-    date: selectedDate,
-    weekDays: currentWeekDays,
-    blocks: currentBlocks,
-    isLoading: isCurrentLoading,
-  };
-
-  const nextWeekData: WeekData = {
-    date: nextWeekDate,
-    weekDays: nextWeekDays,
-    blocks: nextBlocks,
-    isLoading: isNextLoading,
-  };
 
   return (
     <div
@@ -152,46 +177,36 @@ export function SwipeableWeekContainer({
       }}
     >
       <div
+        ref={stripRef}
         className="flex h-full"
         style={{
           width: `${containerWidth * 3}px`,
           transform: `translateX(${transformX}px)`,
-          transition: isAnimating ? 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)' : 'none',
-          willChange: isDragging ? 'transform' : 'auto',
+          transition: isAnimating ? `transform ${SWIPE_ANIMATION_MS}ms cubic-bezier(0.2, 0, 0, 1)` : 'none',
+          willChange: isDragging || isAnimating ? 'transform' : 'auto',
         }}
       >
-        {/* Previous Week */}
-        <div
-          className="h-full overflow-hidden flex flex-col"
-          style={{
-            width: `${containerWidth}px`,
-            flexShrink: 0,
-          }}
-        >
-          {children(prevWeekData)}
-        </div>
-
-        {/* Current Week */}
-        <div
-          className="h-full overflow-hidden flex flex-col"
-          style={{
-            width: `${containerWidth}px`,
-            flexShrink: 0,
-          }}
-        >
-          {children(currentWeekData)}
-        </div>
-
-        {/* Next Week */}
-        <div
-          className="h-full overflow-hidden flex flex-col"
-          style={{
-            width: `${containerWidth}px`,
-            flexShrink: 0,
-          }}
-        >
-          {children(nextWeekData)}
-        </div>
+        <WeekPane
+          dateTime={prevWeekDate.getTime()}
+          blocks={prevBlocks}
+          isLoading={isPrevLoading}
+          width={containerWidth}
+          render={children}
+        />
+        <WeekPane
+          dateTime={selectedDate.getTime()}
+          blocks={currentBlocks}
+          isLoading={isCurrentLoading}
+          width={containerWidth}
+          render={children}
+        />
+        <WeekPane
+          dateTime={nextWeekDate.getTime()}
+          blocks={nextBlocks}
+          isLoading={isNextLoading}
+          width={containerWidth}
+          render={children}
+        />
       </div>
     </div>
   );

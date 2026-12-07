@@ -128,6 +128,29 @@ This starts both backend (port 3001) and frontend (port 5173) concurrently.
 | `npm run build` | Build for production |
 | `npm start` | Start production servers |
 
+## Docker
+
+Run the production build locally (needs `.env`, `config.json` and `credentials.json` in the repo root; they are mounted or injected at runtime, never baked into the image):
+
+```bash
+docker compose up --build
+```
+
+The app is served on <http://localhost:3000>. Set `VITE_ENABLE_PWA=true` in the shell to build with the PWA service worker.
+
+## Deployment
+
+Every push to `main` runs the [Docker workflow](.github/workflows/docker.yml), which:
+
+1. Builds a `linux/arm64` image and pushes it to GitHub Container Registry as `ghcr.io/victorwinberg/oneweek:latest` and `:sha-<commit>`.
+2. Connects to the server over SSH and runs `docker compose pull && docker compose up -d` in `/opt/stacks/oneweek`.
+
+The server stack in `/opt/stacks/oneweek` holds a `compose.yaml` that runs the image, plus the `.env`, `config.json` and `credentials.json` files (the last two mounted read-only at `/app/config.json` and `/app/credentials.json`).
+
+Pull requests get a preview environment: [Test Environment - Deploy](.github/workflows/test-env-deploy.yml) pushes a `preview-pr-<number>` image and deploys it, and [Test Environment - Remove](.github/workflows/test-env-remove.yml) tears it down when the PR closes.
+
+Required repository secrets: `SSH_PRIVATE_KEY` and `KNOWN_HOSTS`.
+
 ## License
 
 MIT

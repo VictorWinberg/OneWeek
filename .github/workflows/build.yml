@@ -77,21 +77,3 @@ jobs:
         run: npm run build
         env:
           VITE_ENABLE_PWA: 'true'
-
-      - name: Install SSH key
-        if: ${{ github.event_name == 'push' }}
-        uses: shimataro/ssh-key-action@v2
-        with:
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          name: id_rsa # optional
-          known_hosts: ${{ secrets.KNOWN_HOSTS }}
-
-      - name: Deploy to Server
-        if: ${{ github.event_name == 'push' }}
-        run: |
-          git remote add server git@codies.se:repos/oneweek.git
-          git config --global user.email "actions@github.com"
-          git config --global user.name "Github Actions"
-          git add backend/dist -f
-          git commit -m "Build files"
-          git push -u server main -f

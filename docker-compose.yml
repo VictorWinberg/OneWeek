@@ -1,0 +1,17 @@
+services:
+  oneweek:
+    build:
+      context: .
+      args:
+        VITE_ENABLE_PWA: ${VITE_ENABLE_PWA:-false}
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      PORT: "3000"
+      NODE_ENV: production
+    volumes:
+      - ./credentials.json:/app/credentials.json:ro
+      - ./config.json:/app/config.json:ro

@@ -142,7 +142,7 @@ export function MobileUserView({ weekDays, blocks, calendars }: MobileUserViewPr
   };
 
   return (
-    <div className="overflow-y-auto h-full">
+    <div data-week-scroll className="overflow-y-auto h-full">
       <div className="overflow-x-auto h-full flex flex-col">
         <table className="w-full flex-1 border-collapse text-xs flex flex-col" style={{ tableLayout: 'fixed' }}>
           <thead className="sticky top-0 z-10 bg-[var(--color-bg-secondary)] block w-full">

@@ -2,10 +2,8 @@ import { useDraggable } from '@dnd-kit/core';
 import type { Block } from '@/types';
 import { getInitial } from '@/types';
 import { useConfigStore } from '@/stores/configStore';
-import { useEffectiveCalendarLock } from '@/hooks/useEffectiveCalendarLock';
 import { formatBlockTime, isBlockPast, isBlockCurrent } from '@/services/calendarNormalizer';
 import { useAppContext } from '@/contexts/AppContext';
-import { usePressAndHold } from '@/hooks/usePressAndHold';
 
 interface EventCardProps {
   block: Block;
@@ -29,46 +27,29 @@ export function EventCard({
   truncate = false,
 }: EventCardProps) {
   // Get callbacks from context
-  const { onBlockClick, setHolding } = useAppContext();
-  const { isEffectivelyLocked } = useEffectiveCalendarLock();
+  const { onBlockClick } = useAppContext();
   const { getPersonById } = useConfigStore();
   const person = getPersonById(block.calendarId);
   const isDraggable = draggable && !!person;
-  const canDrag = isDraggable && !isEffectivelyLocked;
   const isPast = isBlockPast(block);
   const isCurrent = isBlockCurrent(block);
 
   const blockId = `${block.calendarId}-${block.id}`;
 
-  // Stay registered while locked; activation is delayed until press-unlock (see useDragAndDrop sensors)
+  // Mouse: press and drag. Touch: press and hold, then drag (see useDragAndDrop sensors)
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: blockId,
     disabled: !isDraggable,
   });
-
-  // Setup press-and-hold touch interaction (persistently unlocked mobile only)
-  const { elementRef: pressAndHoldElementRef, isHolding } = usePressAndHold({
-    blockId,
-    enabled: canDrag,
-    onHoldStart: setHolding,
-    onHoldEnd: () => setHolding(null),
-    isDragging,
-  });
-
-  // Combined ref callback
-  const combinedRef = (element: HTMLElement | null) => {
-    pressAndHoldElementRef(element);
-    setNodeRef(element);
-  };
 
   const style = {
     // Don't apply transform - DragOverlay handles the dragged element position
     opacity: isDragging ? 0.3 : 1,
     backgroundColor: person ? `color-mix(in srgb, ${person.color} 25%, var(--color-bg-secondary))` : 'transparent',
     borderLeft: person ? `4px solid ${person.color}` : 'none',
-    touchAction: canDrag ? 'none' : 'pan-y',
-    transform: isHolding && !isDragging ? 'scale(1.05)' : undefined,
-    transition: isHolding && !isDragging ? 'transform 0.1s ease-out' : undefined,
+    // Leave scrolling to the browser until a long-press has picked the card up
+    touchAction: 'manipulation',
+    WebkitTouchCallout: 'none',
   } as React.CSSProperties;
 
   if (!person) {
@@ -85,7 +66,7 @@ export function EventCard({
 
   return (
     <button
-      ref={combinedRef}
+      ref={setNodeRef}
       data-event-card
       data-block-id={blockId}
       style={style}
@@ -98,7 +79,7 @@ export function EventCard({
         ${extraCompact || (compact && isAllDay) ? 'p-0.5 py-0.5' : compact ? 'p-1.5' : 'p-3'}
         ${isPast ? 'opacity-60' : ''}
         ${isCurrent ? 'ring-2 ring-white/30 shadow-lg' : ''}
-        ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''}
+        ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''}
         ${!isDragging ? 'hover:scale-[1.02] hover:shadow-lg' : ''}
         focus:outline-none focus:ring-2 focus:ring-white/50
       `}

@@ -5,7 +5,7 @@ import { useCalendarStore } from '@/stores/calendarStore';
 import { useConfigStore } from '@/stores/configStore';
 import { usePrefetchAdjacentWeeks, useUpdateEvent, useMoveEvent, useWeekEvents } from '@/hooks/useCalendarQueries';
 import { urlToMobileViewMode, type UrlViewMode } from '@/utils/viewModeUtils';
-import { useMobileDragAndDrop } from '@/hooks/useDragAndDrop';
+import { useDragAndDrop } from '@/hooks/useDragAndDrop';
 import { EventCard } from '@/components/WeekView/EventCard';
 import { MobileListView } from '@/components/WeekView/MobileListView';
 import { MobileGridView } from '@/components/WeekView/MobileGridView';
@@ -44,9 +44,9 @@ export function MobileView({ viewMode: urlViewMode, onNextWeek, onPrevWeek }: Mo
     [prevBlocks, currentBlocks, nextBlocks]
   );
 
-  const { handleDragStart, handleDragEnd, sensors } = useMobileDragAndDrop(allBlocks, {
-    updateEventTime,
-    moveEvent,
+  const { handleDragStart, handleDragEnd, handleDragCancel, sensors } = useDragAndDrop({
+    blocks: allBlocks,
+    mutations: { updateEventTime, moveEvent },
   });
 
   useEffect(() => {
@@ -56,7 +56,12 @@ export function MobileView({ viewMode: urlViewMode, onNextWeek, onPrevWeek }: Mo
   const mobileViewMode = urlToMobileViewMode(urlViewMode, 'grid');
 
   return (
-    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+    <DndContext
+      sensors={sensors}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
+    >
       <SwipeableWeekContainer selectedDate={selectedDate} onPrevWeek={onPrevWeek} onNextWeek={onNextWeek}>
         {({ weekDays, blocks, isLoading }) => {
           if (isLoading && blocks.length === 0) {
@@ -91,7 +96,7 @@ export function MobileView({ viewMode: urlViewMode, onNextWeek, onPrevWeek }: Mo
       <DragOverlay>
         {activeBlock ? (
           <div
-            className="opacity-90"
+            className="opacity-90 scale-105 shadow-xl rounded-lg"
             style={
               mobileViewMode === 'hour' && !activeBlock.allDay
                 ? {

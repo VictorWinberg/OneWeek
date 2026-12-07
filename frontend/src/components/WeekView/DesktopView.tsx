@@ -1,7 +1,6 @@
 import { DndContext } from '@dnd-kit/core';
-import { usePressUnlockInteraction } from '@/hooks/usePressUnlockInteraction';
 import { useWeekViewData } from '@/hooks/useWeekViewData';
-import { useDesktopDragAndDrop } from '@/hooks/useDragAndDrop';
+import { useDragAndDrop } from '@/hooks/useDragAndDrop';
 import { WeekViewHeader } from '@/components/WeekView/WeekViewHeader';
 import { WeekViewDragOverlay } from '@/components/WeekView/WeekViewDragOverlay';
 import { NotConfiguredState, LoadingState, ErrorState } from '@/components/WeekView/WeekViewStates';
@@ -64,7 +63,7 @@ interface DesktopViewProps {
 /**
  * Desktop view wrapper component that handles common boilerplate:
  * - Data fetching via useWeekViewData
- * - Drag and drop setup via useDesktopDragAndDrop
+ * - Drag and drop setup via useDragAndDrop
  * - NotConfigured/Loading/Error states
  * - WeekViewHeader and navigation
  * - DndContext wrapper
@@ -75,16 +74,15 @@ interface DesktopViewProps {
 export function DesktopView({ viewMode, onNextWeek, onPrevWeek, onGoToToday, children }: DesktopViewProps) {
   const config = VIEW_CONFIG[viewMode];
   const { activeBlock } = useAppContext();
-  const pressUnlockRef = usePressUnlockInteraction();
 
   // Shared data fetching
   const { blocks, weekDays, selectedDate, isLoading, error, isConfigured, updateEventTime, moveEvent } =
     useWeekViewData();
 
   // Shared drag and drop
-  const { handleDragStart, handleDragEnd, sensors } = useDesktopDragAndDrop(blocks, {
-    updateEventTime,
-    moveEvent,
+  const { handleDragStart, handleDragEnd, handleDragCancel, sensors } = useDragAndDrop({
+    blocks,
+    mutations: { updateEventTime, moveEvent },
   });
 
   // Early return for not configured state
@@ -93,7 +91,12 @@ export function DesktopView({ viewMode, onNextWeek, onPrevWeek, onGoToToday, chi
   }
 
   return (
-    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+    <DndContext
+      sensors={sensors}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
+    >
       <div className="flex flex-col h-full">
         <WeekViewHeader
           selectedDate={selectedDate}
@@ -104,7 +107,7 @@ export function DesktopView({ viewMode, onNextWeek, onPrevWeek, onGoToToday, chi
 
         {error && <ErrorState error={error} />}
 
-        <div ref={pressUnlockRef} className={config.contentClassName}>
+        <div className={config.contentClassName}>
           {isLoading && blocks.length === 0 ? (
             <LoadingState />
           ) : (

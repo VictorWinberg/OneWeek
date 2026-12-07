@@ -20,10 +20,8 @@ interface AppContextValue {
   onEmptyClick: (date: Date, calendarId?: string) => void;
   eventPanel: EventPanel;
   // WeekView-specific state
-  setHolding: (blockId: string | null) => void;
   setActiveBlock: (block: Block | null) => void;
   activeBlock: Block | null;
-  holdingBlockId: string | null;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -40,7 +38,6 @@ export function AppProvider({ children }: AppProviderProps) {
   const { selectBlock } = useCalendarStore();
   const eventPanel = useEventPanel();
   const [activeBlock, setActiveBlock] = useState<Block | null>(null);
-  const [holdingBlockId, setHoldingBlockId] = useState<string | null>(null);
 
   const onBlockClick = useCallback(
     (block: Block) => {
@@ -70,10 +67,8 @@ export function AppProvider({ children }: AppProviderProps) {
         onCreateEventForDate,
         onEmptyClick,
         eventPanel,
-        setHolding: setHoldingBlockId,
         setActiveBlock,
         activeBlock,
-        holdingBlockId,
       }}
     >
       {children}
